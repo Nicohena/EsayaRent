@@ -6,23 +6,28 @@ import com.renteasy.app.domain.model.*
 import com.renteasy.app.domain.repository.AuthRepository
 import com.renteasy.app.domain.repository.BookingRepository
 import com.renteasy.app.domain.repository.PropertyRepository
-import com.renteasy.app.data.api.*
+import com.renteasy.app.di.PaymentDemoEnabled
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 
-// API secret key is fetched securely via BuildConfig from local.properties
-val CHAPA_TEST_SECRET_KEY = com.renteasy.app.BuildConfig.CHAPA_SECRET_KEY
+const val PAYMENT_UNAVAILABLE_MESSAGE = "Online payment is not available yet. You have not been charged."
 
-
+/**
+ * Checkout fails closed: the app never talks to Chapa and never marks a payment as successful.
+ * Real payments will go through the Worker (task A4), which verifies them server-side.
+ *
+ * In debug builds only, [paymentDemoEnabled] shows a clearly labelled demo gateway for UI review.
+ * The demo creates no booking and writes nothing to Firestore.
+ */
 @HiltViewModel
 class CheckoutViewModel @Inject constructor(
     private val propertyRepository: PropertyRepository,
-    private val bookingRepository: BookingRepository,
+    // Kept so the unit test can prove checkout never writes a booking or payment status.
+    @Suppress("unused") private val bookingRepository: BookingRepository,
     private val authRepository: AuthRepository,
-    private val chapaApiService: ChapaApiService
+    @PaymentDemoEnabled private val paymentDemoEnabled: Boolean
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CheckoutUiState())
@@ -75,201 +80,53 @@ class CheckoutViewModel @Inject constructor(
 
     fun initiateChapaPayment() {
         val state = _uiState.value
-        val property = state.property ?: return
-        val user = state.user ?: return
+        if (state.property == null || state.user == null) return
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProcessing = true, error = null) }
+        if (!paymentDemoEnabled) {
+            _uiState.update { it.copy(isProcessing = false, error = PAYMENT_UNAVAILABLE_MESSAGE) }
+            return
+        }
 
-            val bookingId = UUID.randomUUID().toString()
-            val newBooking = Booking(
-                id = bookingId,
-                propertyId = property.id,
-                propertyTitle = property.title,
-                propertyImageUrl = property.images.firstOrNull() ?: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&q=80&w=800",
-                userId = user.id,
-                ownerId = property.ownerId,
-                startDate = System.currentTimeMillis(),
-                endDate = System.currentTimeMillis() + (7L * 24L * 60L * 60L * 1000L), // 7 days stay
-                totalPrice = state.totalAmount,
-                status = BookingStatus.PENDING,
-                paymentStatus = PaymentStatus.INITIATED
+        _uiState.update {
+            it.copy(
+                isProcessing = false,
+                error = null,
+                showChapaGateway = true,
+                activePaymentStep = "SELECT_METHOD",
+                phoneInput = "",
+                otpInput = "",
+                cardNumber = "",
+                cardExpiry = "",
+                cardCvv = "",
+                cardName = "",
+                simulatedProgressMessage = ""
             )
-
-            val result = bookingRepository.createBooking(newBooking)
-            if (result.isSuccess) {
-                if (CHAPA_TEST_SECRET_KEY.isBlank() || CHAPA_TEST_SECRET_KEY.startsWith("CHAPA_TEST_SEC_KEY-PLACEHOLDER")) {
-                    // --- FALLBACK: Launch local interactive payment portal mockup ---
-                    val checkoutUrl = "https://checkout.chapa.co/checkout/web/payment/${bookingId}"
-                    _uiState.update {
-                        it.copy(
-                            isProcessing = false,
-                            showChapaGateway = true,
-                            checkoutUrl = checkoutUrl,
-                            activeBookingId = bookingId,
-                            isChapaSandboxApiMode = false,
-                            activePaymentStep = "SELECT_METHOD",
-                            phoneInput = "",
-                            otpInput = "",
-                            cardNumber = "",
-                            cardExpiry = "",
-                            cardCvv = "",
-                            cardName = "",
-                            simulatedProgressMessage = ""
-                        )
-                    }
-                } else {
-                    // --- ACTIVE: Connect with actual Chapa Developer Sandbox API ---
-                    val names = state.fullName.trim().split("\\s+".toRegex())
-                    val firstName = names.getOrNull(0) ?: "Rent"
-                    val lastName = names.getOrNull(1) ?: "Easy"
-                    
-                    val chapaRequest = ChapaInitializeRequest(
-                        amount = state.totalAmount.toDouble(),
-                        email = state.email.ifBlank { "test@renteasy.app" },
-                        first_name = firstName,
-                        last_name = lastName,
-                        tx_ref = bookingId,
-                        callback_url = null,
-                        return_url = "https://renteasy.app/payment-success",
-                        customization = ChapaCustomization(
-                            title = "RentEasy Booking",
-                            description = "Payment for ${property.title}"
-                        )
-                    )
-
-                    try {
-                        val response = chapaApiService.initializeTransaction(
-                            authorization = "Bearer $CHAPA_TEST_SECRET_KEY",
-                            request = chapaRequest
-                        )
-                        if (response.isSuccessful && response.body()?.status == "success") {
-                            val realCheckoutUrl = response.body()?.data?.checkout_url ?: ""
-                            _uiState.update {
-                                it.copy(
-                                    isProcessing = false,
-                                    showChapaGateway = true,
-                                    checkoutUrl = realCheckoutUrl,
-                                    activeBookingId = bookingId,
-                                    isChapaSandboxApiMode = true
-                                )
-                            }
-                        } else {
-                            val errorBody = response.errorBody()?.string() ?: ""
-                            android.util.Log.e("CheckoutViewModel", "Chapa Sandbox Failed: ${response.message()} - $errorBody. Rolling over to interactive local gateway.")
-                            val checkoutUrl = "https://checkout.chapa.co/checkout/web/payment/${bookingId}"
-                            _uiState.update {
-                                it.copy(
-                                    isProcessing = false,
-                                    showChapaGateway = true,
-                                    checkoutUrl = checkoutUrl,
-                                    activeBookingId = bookingId,
-                                    isChapaSandboxApiMode = false,
-                                    activePaymentStep = "SELECT_METHOD",
-                                    phoneInput = "",
-                                    otpInput = "",
-                                    cardNumber = "",
-                                    cardExpiry = "",
-                                    cardCvv = "",
-                                    cardName = "",
-                                    simulatedProgressMessage = ""
-                                )
-                            }
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.e("CheckoutViewModel", "Chapa Connection Error: ${e.localizedMessage}. Rolling over to interactive local gateway.", e)
-                        val checkoutUrl = "https://checkout.chapa.co/checkout/web/payment/${bookingId}"
-                        _uiState.update {
-                            it.copy(
-                                isProcessing = false,
-                                showChapaGateway = true,
-                                checkoutUrl = checkoutUrl,
-                                activeBookingId = bookingId,
-                                isChapaSandboxApiMode = false,
-                                activePaymentStep = "SELECT_METHOD",
-                                phoneInput = "",
-                                otpInput = "",
-                                cardNumber = "",
-                                cardExpiry = "",
-                                cardCvv = "",
-                                cardName = "",
-                                simulatedProgressMessage = ""
-                            )
-                        }
-                    }
-                }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        isProcessing = false,
-                        error = result.exceptionOrNull()?.message ?: "Failed to initialize checkout"
-                    )
-                }
-            }
         }
     }
 
+    /**
+     * Called when the demo gateway is closed. It never writes to Firestore and can never
+     * mark a payment as paid. [success] only decides which local message the demo shows.
+     */
     fun finalizeBookingStatus(success: Boolean) {
-        val bookingId = _uiState.value.activeBookingId ?: return
-        val isSandboxApiMode = _uiState.value.isChapaSandboxApiMode
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProcessing = true) }
-            if (success) {
-                var paymentVerified = !isSandboxApiMode
-                if (isSandboxApiMode) {
-                    try {
-                        val response = chapaApiService.verifyTransaction(
-                            authorization = "Bearer $CHAPA_TEST_SECRET_KEY",
-                            txRef = bookingId
-                        )
-                        if (response.isSuccessful && response.body()?.status == "success" && response.body()?.data?.status == "success") {
-                            paymentVerified = true
-                        } else {
-                            val errorMsg = response.body()?.message ?: "Transaction verification pending or failed"
-                            _uiState.update { 
-                                it.copy(
-                                    isProcessing = false, 
-                                    error = "Payment Verification Failed: $errorMsg" 
-                                ) 
-                            }
-                            return@launch
-                        }
-                    } catch (e: Exception) {
-                        _uiState.update { 
-                            it.copy(
-                                    isProcessing = false, 
-                                    error = "Verification network error: ${e.localizedMessage}" 
-                                ) 
-                            }
-                            return@launch
-                        }
-                    }
+        if (!_uiState.value.showChapaGateway) return
 
-                if (paymentVerified) {
-                    val result = bookingRepository.updateBookingStatus(
-                        id = bookingId,
-                        status = BookingStatus.CONFIRMED,
-                        paymentStatus = PaymentStatus.SUCCESS
-                    )
-                    if (result.isSuccess) {
-                        _uiState.update { it.copy(isProcessing = false, showChapaGateway = false, paymentSuccess = true) }
-                    } else {
-                        _uiState.update { it.copy(isProcessing = false, error = "Failed to update booking state") }
-                    }
-                }
-            } else {
-                bookingRepository.updateBookingStatus(
-                    id = bookingId,
-                    status = BookingStatus.CANCELLED,
-                    paymentStatus = PaymentStatus.FAILED
-                )
-                _uiState.update { it.copy(isProcessing = false, showChapaGateway = false) }
-            }
+        if (!paymentDemoEnabled) {
+            _uiState.update { it.copy(showChapaGateway = false, error = PAYMENT_UNAVAILABLE_MESSAGE) }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                isProcessing = false,
+                showChapaGateway = false,
+                demoCompleted = success
+            )
         }
     }
 
-    fun resetSuccessState() {
-        _uiState.update { it.copy(paymentSuccess = false) }
+    fun resetDemoState() {
+        _uiState.update { it.copy(demoCompleted = false) }
     }
 }
 
@@ -283,15 +140,11 @@ data class CheckoutUiState(
     val isLoading: Boolean = false,
     val isProcessing: Boolean = false,
     val showChapaGateway: Boolean = false,
-    val checkoutUrl: String = "",
-    val activeBookingId: String? = null,
-    val paymentSuccess: Boolean = false,
+    // True after the debug-only demo finishes. It is not a payment and no booking exists.
+    val demoCompleted: Boolean = false,
     val error: String? = null,
 
-    // Real API mode flag
-    val isChapaSandboxApiMode: Boolean = false,
-
-    // Simulation fields
+    // Demo gateway fields
     val activePaymentStep: String = "SELECT_METHOD",
     val phoneInput: String = "",
     val otpInput: String = "",
