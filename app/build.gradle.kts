@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -23,12 +21,6 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
-
-        // Read Chapa API key from local.properties (never committed to VCS)
-        val localProps = Properties()
-        val localPropsFile = rootProject.file("local.properties")
-        if (localPropsFile.exists()) localProps.load(localPropsFile.inputStream())
-        buildConfigField("String", "CHAPA_SECRET_KEY", "\"${localProps.getProperty("CHAPA_SECRET_KEY", "")}\"")
     }
 
     buildTypes {
@@ -101,6 +93,7 @@ dependencies {
     implementation("com.google.firebase:firebase-storage-ktx")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.02.02"))
