@@ -31,10 +31,8 @@ import com.renteasy.app.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.style.TextAlign
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebResourceRequest
-import androidx.compose.ui.viewinterop.AndroidView
+
+const val DEMO_LABEL = "DEMO — NOT A REAL PAYMENT"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,11 +47,10 @@ fun CheckoutScreen(
         viewModel.loadProperty(propertyId)
     }
 
-    LaunchedEffect(uiState.paymentSuccess) {
-        if (uiState.paymentSuccess) {
+    LaunchedEffect(uiState.demoCompleted) {
+        if (uiState.demoCompleted) {
             delay(2500)
-            viewModel.resetSuccessState()
-            onBack()
+            viewModel.resetDemoState()
         }
     }
 
@@ -160,7 +157,7 @@ fun CheckoutScreen(
                                 modifier = Modifier.fillMaxWidth().height(64.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = ChapaGreen), // Chapa Theme Green
                                 shape = RoundedCornerShape(16.dp),
-                                enabled = !uiState.isProcessing && !uiState.paymentSuccess && uiState.fullName.isNotBlank() && uiState.email.isNotBlank()
+                                enabled = !uiState.isProcessing && !uiState.demoCompleted && uiState.fullName.isNotBlank() && uiState.email.isNotBlank()
                             ) {
                                 if (uiState.isProcessing) {
                                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
@@ -204,9 +201,9 @@ fun CheckoutScreen(
                 )
             }
 
-            // --- Payment Success Overlay ---
+            // --- Demo finished overlay (debug only). Not a payment; no booking is created. ---
             AnimatedVisibility(
-                visible = uiState.paymentSuccess,
+                visible = uiState.demoCompleted,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
@@ -214,17 +211,17 @@ fun CheckoutScreen(
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.95f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                         Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            color = MaterialTheme.colorScheme.errorContainer,
                             shape = CircleShape,
                             modifier = Modifier.size(100.dp)
                         ) {
-                            Icon(Icons.Rounded.CheckCircle, null, tint = VerifiedGreen, modifier = Modifier.padding(20.dp))
+                            Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(20.dp))
                         }
                         Spacer(Modifier.height(24.dp))
-                        Text("Payment Successful", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)
-                        Text("Your booking has been created and verified!", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(DEMO_LABEL, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Text("Demo finished. Nothing was charged and no booking was created.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -356,8 +353,8 @@ fun ChapaGatewayOverlay(
                             Spacer(Modifier.width(8.dp))
                         }
                         Column {
-                            Text("Chapa Checkout", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            Text("Securing payment for RentEasy", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text("Checkout Demo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text("Debug build only. Nothing is charged.", color = Color(0xFF94A3B8), fontSize = 12.sp)
                         }
                     }
                     IconButton(onClick = onCancel, enabled = !isProcessingStep) {
@@ -365,103 +362,9 @@ fun ChapaGatewayOverlay(
                     }
                 }
 
-                if (uiState.isChapaSandboxApiMode) {
-                    var webProgress by remember { mutableStateOf(0f) }
-                    var isWebLoading by remember { mutableStateOf(true) }
-                    Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            AndroidView(
-                                factory = { context ->
-                                    WebView(context).apply {
-                                        settings.javaScriptEnabled = true
-                                        settings.domStorageEnabled = true
-                                        settings.loadWithOverviewMode = true
-                                        settings.useWideViewPort = true
-                                        settings.builtInZoomControls = true
-                                        settings.displayZoomControls = false
-                                        // Use standard mobile Chrome user agent to prevent payment gateways from blocking the WebView
-                                        settings.userAgentString = "Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Mobile Safari/537.36"
-                                        
-                                        webViewClient = object : WebViewClient() {
-                                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                                                isWebLoading = true
-                                                val checkedUrl = url ?: ""
-                                                android.util.Log.d("ChapaWebView", "onPageStarted: $checkedUrl")
-                                            }
+                DemoPaymentBanner()
 
-                                            override fun onPageFinished(view: WebView?, url: String?) {
-                                                isWebLoading = false
-                                                val mainUrl = view?.url ?: ""
-                                                android.util.Log.d("ChapaWebView", "onPageFinished - url: $url, mainUrl: $mainUrl")
-                                                try {
-                                                    val uri = android.net.Uri.parse(mainUrl)
-                                                    if (uri.host == "renteasy.app" && uri.path == "/payment-success") {
-                                                        android.util.Log.d("ChapaWebView", "onPageFinished INTERCEPTED SUCCESS!")
-                                                        viewModel.finalizeBookingStatus(true)
-                                                    }
-                                                } catch (e: Exception) {
-                                                    // Handle parse exception gracefully
-                                                }
-                                            }
-
-                                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                                                val checkedUrl = request?.url?.toString() ?: ""
-                                                val isMainFrame = request?.isForMainFrame ?: false
-                                                android.util.Log.d("ChapaWebView", "shouldOverrideUrlLoading: $checkedUrl, isMainFrame: $isMainFrame")
-                                                try {
-                                                    val uri = android.net.Uri.parse(checkedUrl)
-                                                    if (uri.host == "renteasy.app" && uri.path == "/payment-success") {
-                                                        android.util.Log.d("ChapaWebView", "shouldOverrideUrlLoading INTERCEPTED SUCCESS!")
-                                                        viewModel.finalizeBookingStatus(true)
-                                                        return true // Block navigation immediately to avoid "could not be loaded" error screen
-                                                    }
-                                                } catch (e: Exception) {
-                                                    // Handle parse exception gracefully
-                                                }
-                                                return false
-                                            }
-                                        }
-                                        webChromeClient = object : android.webkit.WebChromeClient() {
-                                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                                webProgress = newProgress / 100f
-                                            }
-                                        }
-                                        loadUrl(uiState.checkoutUrl)
-                                    }
-                                },
-                                update = { _ ->
-                                    // Keep webView loaded with latest url
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
-
-                            if (isWebLoading) {
-                                LinearProgressIndicator(
-                                    progress = { webProgress },
-                                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                                    color = ChapaGreen,
-                                    trackColor = Color(0xFFE2E8F0)
-                                )
-                            }
-                        }
-
-                        // Beautiful manual completion fallback button
-                        Surface(
-                            color = Color(0xFFF8FAFC),
-                            modifier = Modifier.fillMaxWidth(),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                        ) {
-                            Button(
-                                onClick = onAuthorize,
-                                colors = ButtonDefaults.buttonColors(containerColor = ChapaGreen),
-                                modifier = Modifier.fillMaxWidth().padding(16.dp).height(54.dp),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text("I Have Completed the Payment", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            }
-                        }
-                    }
-                } else if (isProcessingStep) {
+                if (isProcessingStep) {
                     // --- Custom animated transaction loader ---
                     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Column(
@@ -855,6 +758,20 @@ fun ChapaGatewayOverlay(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun DemoPaymentBanner() {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = DEMO_LABEL,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            fontWeight = FontWeight.Black,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(vertical = 10.dp)
+        )
     }
 }
 
