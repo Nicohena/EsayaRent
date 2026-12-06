@@ -21,13 +21,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.renteasy.app.ui.components.IntentUtils
 import com.renteasy.app.ui.theme.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.tasks.await
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.renteasy.app.ui.navigation.AuthViewModel
 import com.google.firebase.firestore.FirebaseFirestore
@@ -65,6 +68,7 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     var isOwnerTyping by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val currentUser by authViewModel.currentUser.collectAsState(initial = null)
     val firstName = remember(ownerName) { ownerName.substringBefore(" ") }
     
@@ -74,6 +78,19 @@ fun ChatScreen(
     }
 
     val firestore = remember { FirebaseFirestore.getInstance() }
+    val contactPhone by produceState<String?>(initialValue = null, ownerId, currentUser?.id) {
+        value = null
+        if (currentUser != null) {
+            value = try {
+                firestore.collection("users").document(ownerId).get().await()
+                    .getString("phone")
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
     val messages = remember { mutableStateListOf<Message>() }
 
     DisposableEffect(chatId) {
@@ -178,7 +195,12 @@ fun ChatScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { }) { Icon(Icons.Rounded.Call, null, tint = MaterialTheme.colorScheme.onBackground) }
+                    val phone = contactPhone
+                    if (currentUser != null && !phone.isNullOrBlank()) {
+                        IconButton(onClick = { IntentUtils.dial(context, phone) }) {
+                            Icon(Icons.Rounded.Call, "Call", tint = MaterialTheme.colorScheme.onBackground)
+                        }
+                    }
                     IconButton(onClick = { }) { Icon(Icons.Outlined.MoreVert, null, tint = MaterialTheme.colorScheme.onBackground) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)

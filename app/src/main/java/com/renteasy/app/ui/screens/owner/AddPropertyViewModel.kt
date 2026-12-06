@@ -55,6 +55,7 @@ class AddPropertyViewModel @Inject constructor(
                 description = _uiState.value.description,
                 ownerId = user.id,
                 ownerName = user.fullName,
+                ownerPhone = user.phone,
                 ownerAvatarUrl = user.avatarUrl, // persist owner's profile photo with the listing
                 ownerRating = user.rating,
                 createdAt = System.currentTimeMillis()

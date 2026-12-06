@@ -32,6 +32,7 @@ import com.renteasy.app.domain.model.Amenity
 import com.renteasy.app.domain.model.AmenityIcon
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyStatus
+import com.renteasy.app.ui.components.IntentUtils
 import com.renteasy.app.ui.screens.home.VerifiedBadge
 import com.renteasy.app.ui.theme.*
 
@@ -52,6 +53,7 @@ fun PropertyDetailScreen(
         viewModel.setPropertyId(propertyId)
     }
 
+    val context = LocalContext.current
     val property by viewModel.property.collectAsState()
     val currentUser by authViewModel.currentUser.collectAsState(initial = null)
     val isGuest = currentUser == null
@@ -113,7 +115,9 @@ fun PropertyDetailScreen(
                                 )
                             )
                             Spacer(Modifier.weight(1f))
-                            IconCircleButton(Icons.Outlined.Share, "Share") {}
+                            IconCircleButton(Icons.Outlined.Share, "Share") {
+                                IntentUtils.shareProperty(context, p)
+                            }
                             Spacer(Modifier.width(10.dp))
                              IconCircleButton(
                                  if (isFavourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -271,6 +275,12 @@ fun PropertyDetailScreen(
                                 Spacer(Modifier.width(3.dp))
                                 Text("${p.ownerRating}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                        }
+                        if (!isGuest && p.ownerPhone.isNotBlank()) {
+                            IconCircleButton(Icons.Rounded.Call, "Call owner") {
+                                IntentUtils.dial(context, p.ownerPhone)
+                            }
+                            Spacer(Modifier.width(8.dp))
                         }
                         IconCircleButton(Icons.AutoMirrored.Outlined.Message, "Message owner") {
                             if (isGuest) {
