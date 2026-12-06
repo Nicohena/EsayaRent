@@ -1,0 +1,90 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll([
+          'fullName', 'email', 'phone', 'isOwner',
+          'verificationLevel', 'joinedAt'
+        ])
+        && request.resource.data.verificationLevel == 'BASIC';
+
+            allow update: if (
+        signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['fullName', 'phone', 'location', 'avatarUrl', 'verificationLevel'])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['verificationLevel'])
+          || (
+            resource.data.verificationLevel == 'BASIC'
+            && request.resource.data.verificationLevel == 'PENDING_REVIEW'
+          )
+        )
+      ) || isAdmin();
+    }
+
+
+    match /support_tickets/{ticketId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'subject',
+          'message', 'timestamp', 'status'
+        ])
+        && request.resource.data.status == 'OPEN';
+
+      allow read: if signedIn()
+        && resource.data.userId == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+match /verifications/{userId} {
+  allow create: if signedIn()
+    && request.auth.uid == userId
+    && request.resource.data.userId == request.auth.uid
+    && request.resource.data.status == 'PENDING_REVIEW'
+    && request.resource.data.keys().hasAll([
+      'userId', 'userName', 'userEmail',
+      'isOwner', 'status', 'submittedAt'
+    ])
+    && request.resource.data.keys().hasOnly([
+      'userId', 'userName', 'userEmail',
+      'isOwner', 'status', 'submittedAt',
+      'idFrontUrl', 'idBackUrl', 'selfieUrl',
+      'ownershipProofUrl', 'businessLicenseUrl'
+    ]);
+
+  allow read: if signedIn()
+    && (request.auth.uid == userId || isAdmin());
+
+  allow update: if isAdmin();
+  allow delete: if isAdmin();
+}
+   
+
+
+
+
+
+ match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+

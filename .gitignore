@@ -5,3 +5,10 @@ local.properties
 *.iml
 hs_err_pid*.log
 replay_pid*.log
+# Node.js
+node_modules/
+
+# Firebase emulator logs
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
