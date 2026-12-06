@@ -28,9 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.renteasy.app.ui.components.IntentUtils
+import com.renteasy.app.ui.components.OwnerContactViewModel
 import com.renteasy.app.ui.theme.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.tasks.await
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.renteasy.app.ui.navigation.AuthViewModel
 import com.google.firebase.firestore.FirebaseFirestore
@@ -53,7 +53,8 @@ fun ChatScreen(
     propertyImage: String,
     onBack: () -> Unit,
     onNavigateToChat: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
-    authViewModel: AuthViewModel = hiltViewModel()
+    authViewModel: AuthViewModel = hiltViewModel(),
+    contactViewModel: OwnerContactViewModel = hiltViewModel()
 ) {
     if (ownerId == "general") {
         ChatListScreen(
@@ -78,19 +79,12 @@ fun ChatScreen(
     }
 
     val firestore = remember { FirebaseFirestore.getInstance() }
-    val contactPhone by produceState<String?>(initialValue = null, ownerId, currentUser?.id) {
-        value = null
-        if (currentUser != null) {
-            value = try {
-                firestore.collection("users").document(ownerId).get().await()
-                    .getString("phone")
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() }
-            } catch (e: Exception) {
-                null
-            }
-        }
+    val contactPhone by contactViewModel.ownerPhone.collectAsState()
+
+    LaunchedEffect(ownerId, currentUser?.id) {
+        contactViewModel.load(ownerId, isAuthenticated = currentUser != null)
     }
+
     val messages = remember { mutableStateListOf<Message>() }
 
     DisposableEffect(chatId) {

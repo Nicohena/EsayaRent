@@ -33,6 +33,7 @@ import com.renteasy.app.domain.model.AmenityIcon
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyStatus
 import com.renteasy.app.ui.components.IntentUtils
+import com.renteasy.app.ui.components.OwnerContactViewModel
 import com.renteasy.app.ui.screens.home.VerifiedBadge
 import com.renteasy.app.ui.theme.*
 
@@ -47,7 +48,8 @@ fun PropertyDetailScreen(
     onNavigateToVerification: () -> Unit,
     onSignInRequired: () -> Unit = {},
     viewModel: PropertyDetailViewModel = hiltViewModel(),
-    authViewModel: AuthViewModel = hiltViewModel()
+    authViewModel: AuthViewModel = hiltViewModel(),
+    contactViewModel: OwnerContactViewModel = hiltViewModel()
 ) {
     LaunchedEffect(propertyId) {
         viewModel.setPropertyId(propertyId)
@@ -61,6 +63,14 @@ fun PropertyDetailScreen(
     var showVerificationDialog by remember { mutableStateOf(false) }
     var showPendingDialog by remember { mutableStateOf(false) }
     val isFavourite by viewModel.isFavourite.collectAsState()
+    val ownerPhone by contactViewModel.ownerPhone.collectAsState()
+
+    LaunchedEffect(property?.ownerId, isGuest) {
+        contactViewModel.load(
+            ownerId = property?.ownerId.orEmpty(),
+            isAuthenticated = !isGuest
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (property == null) {
@@ -276,9 +286,10 @@ fun PropertyDetailScreen(
                                 Text("${p.ownerRating}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        if (!isGuest && p.ownerPhone.isNotBlank()) {
+                        val phone = ownerPhone
+                        if (!isGuest && !phone.isNullOrBlank()) {
                             IconCircleButton(Icons.Rounded.Call, "Call owner") {
-                                IntentUtils.dial(context, p.ownerPhone)
+                                IntentUtils.dial(context, phone)
                             }
                             Spacer(Modifier.width(8.dp))
                         }

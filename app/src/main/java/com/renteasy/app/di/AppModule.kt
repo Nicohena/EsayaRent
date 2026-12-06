@@ -8,8 +8,10 @@ import com.google.firebase.ktx.Firebase
 import com.renteasy.app.data.repository.FirebaseAuthRepository
 import com.renteasy.app.data.repository.FirebasePropertyRepository
 import com.renteasy.app.data.repository.FirebaseBookingRepository
+import com.renteasy.app.data.repository.FirebaseOwnerContactRepository
 import com.renteasy.app.domain.repository.BookingRepository
 import com.renteasy.app.domain.repository.AuthRepository
+import com.renteasy.app.domain.repository.OwnerContactRepository
 import com.renteasy.app.domain.repository.PropertyRepository
 import dagger.Binds
 import dagger.Module
@@ -39,6 +41,12 @@ abstract class RepositoryModule {
     abstract fun bindBookingRepository(
         firebaseBookingRepository: FirebaseBookingRepository
     ): BookingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOwnerContactRepository(
+        firebaseOwnerContactRepository: FirebaseOwnerContactRepository
+    ): OwnerContactRepository
 }
 
 @Module

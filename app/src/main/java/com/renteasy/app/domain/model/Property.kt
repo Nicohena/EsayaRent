@@ -25,7 +25,6 @@ data class Property(
     val amenities: List<Amenity> = emptyList(),
     val ownerId: String = "",
     val ownerName: String = "",
-    val ownerPhone: String = "",
     val ownerRating: Float = 0f,
     val ownerAvatarUrl: String? = null,
     val occupancyRate: Int = 0,
