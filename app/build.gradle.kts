@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -24,19 +22,6 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
-
-        // Read Chapa API key from local.properties
-        val localProps = Properties()
-        val localPropsFile = rootProject.file("local.properties")
-        if (localPropsFile.exists()) {
-            localProps.load(localPropsFile.inputStream())
-        }
-
-        buildConfigField(
-            "String",
-            "CHAPA_SECRET_KEY",
-            "\"${localProps.getProperty("CHAPA_SECRET_KEY", "")}\""
-        )
     }
 
     buildTypes {
