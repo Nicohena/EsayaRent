@@ -25,7 +25,14 @@ service cloud.firestore {
         && !('reviewCount' in request.resource.data);
       allow update: if isSelf(uid)
         && !request.resource.data.diff(resource.data).affectedKeys()
-             .hasAny(['isAdmin', 'verificationLevel', 'rating', 'reviewCount', 'isOwner', 'joinedAt']);
+             .hasAny(['isAdmin', 'rating', 'reviewCount', 'isOwner', 'joinedAt'])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verificationLevel'])
+          || (
+            resource.data.verificationLevel == 'BASIC'
+            && request.resource.data.verificationLevel == 'PENDING_REVIEW'
+          )
+        );
       allow delete: if false;
 
       match /price_alerts/{alertId} {
