@@ -4,15 +4,28 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.renteasy.app.domain.model.User
 import com.renteasy.app.domain.repository.AuthRepository
+import com.renteasy.app.domain.repository.OwnerContactRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val repository: AuthRepository
+    private val repository: AuthRepository,
+    private val ownerContactRepository: OwnerContactRepository
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch {
+            repository.currentUser.filterNotNull().collect {
+                // Drop phone numbers written into public property documents by
+                // earlier A2 builds. The repository is idempotent per account.
+                ownerContactRepository.removeLegacyOwnerPhoneFields()
+            }
+        }
+    }
 
     val currentUser: StateFlow<User?> = repository.currentUser
     val hasUserSession: Boolean get() = repository.hasUserSession
