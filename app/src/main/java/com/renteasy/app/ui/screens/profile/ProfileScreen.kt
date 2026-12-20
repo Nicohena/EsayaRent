@@ -28,9 +28,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.renteasy.app.domain.model.MembershipState
 import com.renteasy.app.domain.model.User
 import com.renteasy.app.domain.model.UserVerificationLevel
+import com.renteasy.app.domain.model.membershipState
 import com.renteasy.app.ui.navigation.AuthViewModel
+import com.renteasy.app.ui.screens.membership.MembershipWarningBanner
 import com.renteasy.app.ui.theme.*
 import com.renteasy.app.ui.theme.ThemeController
 import kotlinx.coroutines.launch
@@ -48,6 +51,7 @@ fun ProfileScreen(
     onNavigateToBookings: () -> Unit = {},
     onNavigateToAboutSupport: () -> Unit = {},
     onNavigateToMessages: () -> Unit = {},
+    onNavigateToMembership: () -> Unit = {},
     viewModel: AuthViewModel = hiltViewModel(),
     bookingsViewModel: com.renteasy.app.ui.screens.bookings.MyBookingsViewModel = hiltViewModel(),
     ownerViewModel: com.renteasy.app.ui.screens.owner.OwnerDashboardViewModel = hiltViewModel()
@@ -191,6 +195,13 @@ fun ProfileScreen(
             }
 
             // --- Dashboard Sections ---
+            if (currentUser != null && !isOwner) {
+                MembershipWarningBanner(
+                    user = currentUser,
+                    onPayClick = onNavigateToMembership,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
+            }
             Spacer(Modifier.height(32.dp))
             
             // Role-based sections
@@ -251,6 +262,52 @@ fun ProfileScreen(
                         label = "Admin Panel",
                         onClick = {
                             uriHandler.openUri("https://renteasy-worker.renteasy-dev.workers.dev/admin")
+                        }
+                    )
+                }
+                if (!isOwner) {
+                    val membership = currentUser?.membershipState()
+                    MenuRow(
+                        icon = Icons.Outlined.CardMembership,
+                        label = "Renter Membership",
+                        onClick = {
+                            if (currentUser == null) showSignInPrompt = true
+                            else onNavigateToMembership()
+                        },
+                        badge = {
+                            when (membership) {
+                                MembershipState.ACTIVE -> Text(
+                                    "Active",
+                                    color = VerifiedGreen,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                MembershipState.EXPIRING_SOON -> Text(
+                                    "Renew soon",
+                                    color = Color(0xFFD97706),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                MembershipState.EXPIRED -> Text(
+                                    "Expired",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                MembershipState.PENDING -> Text(
+                                    "Pay 50 ETB",
+                                    color = Color(0xFFD97706),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                MembershipState.LEGACY -> Text(
+                                    "Active",
+                                    color = VerifiedGreen,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                else -> Unit
+                            }
                         }
                     )
                 }

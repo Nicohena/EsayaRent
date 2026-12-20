@@ -89,7 +89,9 @@ class FirebaseAuthRepository @Inject constructor(
                             avatarUrl = snapshot.getString("avatarUrl"),
                             isOwner = snapshot.getBoolean("isOwner") ?: false,
                             isAdmin = snapshot.getBoolean("isAdmin") ?: false,
-                            verificationLevel = level
+                            verificationLevel = level,
+                            membershipStatus = snapshot.getString("membershipStatus"),
+                            membershipExpiresAt = snapshot.getLong("membershipExpiresAt")
                         )
                         _currentUser.value = user
                     } catch (e: Exception) {
@@ -141,7 +143,9 @@ class FirebaseAuthRepository @Inject constructor(
                 "phone" to cleanPhone,
                 "isOwner" to isOwner,
                 "verificationLevel" to "BASIC",
-                "joinedAt" to System.currentTimeMillis()
+                "joinedAt" to System.currentTimeMillis(),
+                "membershipStatus" to if (isOwner) "NOT_REQUIRED" else "PENDING",
+                "membershipExpiresAt" to 0L
             )
 
             try {

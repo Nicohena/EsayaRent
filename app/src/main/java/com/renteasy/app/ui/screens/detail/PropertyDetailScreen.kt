@@ -33,6 +33,7 @@ import com.renteasy.app.domain.model.Amenity
 import com.renteasy.app.domain.model.AmenityIcon
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyStatus
+import com.renteasy.app.domain.model.needsMembershipPayment
 import com.renteasy.app.domain.repository.RatingSummary
 import com.renteasy.app.ui.components.IntentUtils
 import com.renteasy.app.ui.components.OwnerContactViewModel
@@ -48,6 +49,7 @@ fun PropertyDetailScreen(
     onBookNow: () -> Unit,
     onMessageClick: (String, String, String, String, String) -> Unit,
     onNavigateToVerification: () -> Unit,
+    onNavigateToMembership: () -> Unit = {},
     onSignInRequired: () -> Unit = {},
     viewModel: PropertyDetailViewModel = hiltViewModel(),
     authViewModel: AuthViewModel = hiltViewModel(),
@@ -434,7 +436,9 @@ fun PropertyDetailScreen(
                         } else {
                             val user = currentUser
                             if (user != null) {
-                                when (user.verificationLevel) {
+                                if (user.needsMembershipPayment()) {
+                                    onNavigateToMembership()
+                                } else when (user.verificationLevel) {
                                     com.renteasy.app.domain.model.UserVerificationLevel.FULLY_VERIFIED,
                                     com.renteasy.app.domain.model.UserVerificationLevel.ID_VERIFIED -> {
                                         viewModel.sendFreeBookingRequest(

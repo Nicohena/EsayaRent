@@ -34,17 +34,29 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.renteasy.app.domain.model.MembershipState
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyCategory
 import com.renteasy.app.domain.model.PropertyStatus
+import com.renteasy.app.domain.model.membershipState
+import com.renteasy.app.ui.navigation.AuthViewModel
+import com.renteasy.app.ui.screens.membership.MembershipWarningBanner
 import com.renteasy.app.ui.theme.*
 
 @Composable
 fun HomeScreen(
     onPropertyClick: (String) -> Unit,
     onMapClick: () -> Unit = {},
-    viewModel: HomeViewModel = hiltViewModel()
+    onMembershipClick: () -> Unit = {},
+    viewModel: HomeViewModel = hiltViewModel(),
+    authViewModel: AuthViewModel = hiltViewModel()
 ) {
+    val currentUser by authViewModel.currentUser.collectAsState(initial = null)
+    val membershipState = currentUser?.membershipState()
+    val showMembershipBanner = membershipState == MembershipState.PENDING ||
+        membershipState == MembershipState.EXPIRED ||
+        membershipState == MembershipState.EXPIRING_SOON
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val properties by viewModel.properties.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -150,6 +162,17 @@ fun HomeScreen(
                     com.renteasy.app.ui.components.OfflineBanner(
                         visible = true,
                         lastSynced = lastSynced,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
+
+            if (showMembershipBanner) {
+                item {
+                    MembershipWarningBanner(
+                        user = currentUser,
+                        onPayClick = onMembershipClick,
                         modifier = Modifier.padding(horizontal = 20.dp)
                     )
                     Spacer(Modifier.height(20.dp))

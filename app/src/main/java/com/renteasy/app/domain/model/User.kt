@@ -18,5 +18,7 @@ data class User(
     val isOwner: Boolean = false,
     val isAdmin: Boolean = false,
     val rating: Float = 0f,
-    val joinedAt: Long = System.currentTimeMillis()
+    val joinedAt: Long = System.currentTimeMillis(),
+    val membershipStatus: String? = null,
+    val membershipExpiresAt: Long? = null
 )
