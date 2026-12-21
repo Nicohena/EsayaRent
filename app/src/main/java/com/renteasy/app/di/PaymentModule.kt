@@ -7,6 +7,7 @@ import com.renteasy.app.data.api.ListingPaymentApi
 import com.renteasy.app.data.api.MediaApi
 import com.renteasy.app.data.api.MembershipApi
 import com.renteasy.app.data.api.MessagesApi
+import com.renteasy.app.data.api.OwnerContactApi
 import com.renteasy.app.data.api.PaymentApi
 import com.renteasy.app.data.api.ReviewApi
 import com.renteasy.app.domain.model.PaymentPollingConfig
@@ -83,4 +84,9 @@ object PaymentModule {
     @Singleton
     fun provideMembershipApi(retrofit: Retrofit): MembershipApi =
         retrofit.create(MembershipApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideOwnerContactApi(retrofit: Retrofit): OwnerContactApi =
+        retrofit.create(OwnerContactApi::class.java)
 }

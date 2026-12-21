@@ -44,6 +44,7 @@ import {
   handleGetMembershipPayment,
   handleMembershipIntent,
 } from "./membership";
+import { handleGetOwnerContact } from "./ownerContact";
 import {
   handleTestNotification,
   processNotificationsOutbox,
@@ -298,6 +299,12 @@ function buildRoutes(request: Request, env: Env): Route[] {
       pattern: /^\/membership\/payment\/([^/]+)$/,
       handle: (params, auth) =>
         handleGetMembershipPayment(request, auth as AuthContext, env, params[0] ?? ""),
+    },
+    {
+      method: "GET",
+      pattern: /^\/owners\/([^/]+)\/contact$/,
+      handle: (params, auth) =>
+        handleGetOwnerContact(request, auth as AuthContext, env, params[0] ?? ""),
     },
     {
       method: "POST",

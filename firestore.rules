@@ -14,6 +14,32 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // Membership gating for renter features (chat and owner contact details).
+    function callerProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function callerIsOwnerOrAdmin() {
+      return isAdmin() || (signedIn() && callerProfile().isOwner == true);
+    }
+
+    function renterMembershipActive() {
+      return signedIn()
+        && callerProfile().isOwner != true
+        && (
+          !('membershipStatus' in callerProfile())
+          || (
+            callerProfile().membershipStatus == 'ACTIVE'
+            && callerProfile().membershipExpiresAt is number
+            && callerProfile().membershipExpiresAt > request.time.toMillis()
+          )
+        );
+    }
+
+    function canRenterCommunicate() {
+      return signedIn() && (callerIsOwnerOrAdmin() || renterMembershipActive());
+    }
+
     // Users: owner can create/update safe profile fields only;
     // trust and aggregate fields are locked against client modification.
     match /users/{uid} {
@@ -157,31 +183,42 @@ service cloud.firestore {
     }
 
     // Chats & messages: participants only; senderId must match authenticated user.
+    // Renters must have an active yearly membership (legacy profiles without a
+    // membershipStatus field remain grandfathered) to read or send messages.
     match /chats/{chatId} {
       allow read: if isAdmin() || (signedIn() && (
-        resource.data.renterId == request.auth.uid
-        || resource.data.ownerId == request.auth.uid
+        resource.data.ownerId == request.auth.uid
+        || (resource.data.renterId == request.auth.uid && canRenterCommunicate())
       ));
-      allow create: if signedIn() && (
-        request.resource.data.renterId == request.auth.uid
-        || request.resource.data.ownerId == request.auth.uid
-      );
-      allow update: if signedIn()
-        && (resource.data.renterId == request.auth.uid || resource.data.ownerId == request.auth.uid)
+      allow create: if isAdmin() || (signedIn() && (
+        request.resource.data.ownerId == request.auth.uid
+        || (request.resource.data.renterId == request.auth.uid && canRenterCommunicate())
+      ));
+      allow update: if isAdmin() || (signedIn()
         && request.resource.data.renterId == resource.data.renterId
-        && request.resource.data.ownerId == resource.data.ownerId;
+        && request.resource.data.ownerId == resource.data.ownerId
+        && (
+          resource.data.ownerId == request.auth.uid
+          || (resource.data.renterId == request.auth.uid && canRenterCommunicate())
+        ));
       allow delete: if false;
 
       match /messages/{messageId} {
-        allow read: if signedIn() && (
-          get(/databases/$(database)/documents/chats/$(chatId)).data.renterId == request.auth.uid
-          || get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == request.auth.uid
-        );
+        allow read: if isAdmin() || (signedIn() && (
+          get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == request.auth.uid
+          || (
+            get(/databases/$(database)/documents/chats/$(chatId)).data.renterId == request.auth.uid
+            && canRenterCommunicate()
+          )
+        ));
         allow create: if signedIn()
           && request.resource.data.senderId == request.auth.uid
           && (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.renterId == request.auth.uid
-            || get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == request.auth.uid
+            get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == request.auth.uid
+            || (
+              get(/databases/$(database)/documents/chats/$(chatId)).data.renterId == request.auth.uid
+              && canRenterCommunicate()
+            )
           );
         allow update, delete: if false;
       }

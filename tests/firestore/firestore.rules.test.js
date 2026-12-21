@@ -83,6 +83,57 @@ before(async () => {
       joinedAt: Date.now()
     });
 
+    await setDoc(doc(db, "users/renter-1"), {
+      fullName: "Active Renter",
+      email: "renter1@example.com",
+      phone: "555000222",
+      isOwner: false,
+      verificationLevel: "BASIC",
+      membershipStatus: "ACTIVE",
+      membershipExpiresAt: Date.now() + 365 * 24 * 60 * 60 * 1000,
+      joinedAt: Date.now()
+    });
+
+    await setDoc(doc(db, "users/owner-1"), {
+      fullName: "Property Owner",
+      email: "owner1@example.com",
+      phone: "555000333",
+      isOwner: true,
+      verificationLevel: "BASIC",
+      joinedAt: Date.now()
+    });
+
+    await setDoc(doc(db, "users/outsider"), {
+      fullName: "Outsider",
+      email: "outsider@example.com",
+      phone: "555000444",
+      isOwner: false,
+      verificationLevel: "BASIC",
+      joinedAt: Date.now()
+    });
+
+    await setDoc(doc(db, "users/pending-renter"), {
+      fullName: "Pending Renter",
+      email: "pending@example.com",
+      phone: "555000555",
+      isOwner: false,
+      verificationLevel: "BASIC",
+      membershipStatus: "PENDING",
+      membershipExpiresAt: 0,
+      joinedAt: Date.now()
+    });
+
+    await setDoc(doc(db, "users/expired-renter"), {
+      fullName: "Expired Renter",
+      email: "expired@example.com",
+      phone: "555000666",
+      isOwner: false,
+      verificationLevel: "BASIC",
+      membershipStatus: "ACTIVE",
+      membershipExpiresAt: Date.now() - 1000,
+      joinedAt: Date.now()
+    });
+
     await setDoc(doc(db, "support_tickets/ticket-alice"), {
       id: "ticket-alice",
       userId: "alice",
@@ -705,6 +756,50 @@ test("chat participants can send messages as themselves, but forged senders and 
     setDoc(doc(outsider, "chats/chat-1/messages/msg-outsider"), {
       senderId: "outsider",
       text: "Spam",
+      timestamp: Date.now()
+    })
+  );
+});
+
+test("inactive renters cannot read chats or send messages, while the owner can", async () => {
+  const pending = userDb("pending-renter");
+  const expired = userDb("expired-renter");
+  const owner = userDb("owner-1");
+
+  await assertFails(getDoc(doc(pending, "chats/chat-1")));
+  await assertFails(getDoc(doc(expired, "chats/chat-1")));
+  await assertFails(
+    setDoc(doc(pending, "chats/chat-1/messages/msg-pending"), {
+      senderId: "pending-renter",
+      text: "Should be blocked",
+      timestamp: Date.now()
+    })
+  );
+  await assertFails(
+    setDoc(doc(expired, "chats/chat-1/messages/msg-expired"), {
+      senderId: "expired-renter",
+      text: "Should be blocked",
+      timestamp: Date.now()
+    })
+  );
+  await assertSucceeds(getDoc(doc(owner, "chats/chat-1")));
+});
+
+test("pending renters cannot create chats or send messages before paying", async () => {
+  const pending = userDb("pending-renter");
+
+  await assertFails(
+    setDoc(doc(pending, "chats/chat-pending"), {
+      chatId: "chat-pending",
+      renterId: "pending-renter",
+      ownerId: "owner-1",
+      lastMessage: ""
+    })
+  );
+  await assertFails(
+    setDoc(doc(pending, "chats/chat-1/messages/msg-pending-2"), {
+      senderId: "pending-renter",
+      text: "Blocked",
       timestamp: Date.now()
     })
   );

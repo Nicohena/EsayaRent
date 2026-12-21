@@ -33,6 +33,7 @@ import com.renteasy.app.domain.model.Amenity
 import com.renteasy.app.domain.model.AmenityIcon
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyStatus
+import com.renteasy.app.domain.model.isMembershipActive
 import com.renteasy.app.domain.model.needsMembershipPayment
 import com.renteasy.app.domain.repository.RatingSummary
 import com.renteasy.app.ui.components.IntentUtils
@@ -72,10 +73,17 @@ fun PropertyDetailScreen(
     val isOnline by viewModel.isOnline.collectAsState()
     val ownerPhone by contactViewModel.ownerPhone.collectAsState()
 
-    LaunchedEffect(property?.ownerId, isGuest) {
+    val canContactOwner = currentUser?.isMembershipActive() == true
+    LaunchedEffect(
+        property?.ownerId,
+        canContactOwner,
+        currentUser?.id,
+        currentUser?.membershipStatus,
+        currentUser?.membershipExpiresAt
+    ) {
         contactViewModel.load(
             ownerId = property?.ownerId.orEmpty(),
-            isAuthenticated = !isGuest
+            hasContactAccess = canContactOwner
         )
     }
 
@@ -324,15 +332,18 @@ fun PropertyDetailScreen(
                             }
                         }
                         val phone = ownerPhone
-                        if (!isGuest && !phone.isNullOrBlank()) {
+                        if (!isGuest && canContactOwner && !phone.isNullOrBlank()) {
                             IconCircleButton(Icons.Rounded.Call, "Call owner") {
                                 IntentUtils.dial(context, phone)
                             }
                             Spacer(Modifier.width(8.dp))
                         }
                         IconCircleButton(Icons.AutoMirrored.Outlined.Message, "Message owner") {
-                            if (isGuest) {
+                            val user = currentUser
+                            if (user == null) {
                                 showSignInPrompt = true
+                            } else if (user.needsMembershipPayment()) {
+                                onNavigateToMembership()
                             } else {
                                 onMessageClick(p.ownerId, p.ownerName, p.title, p.pricePerMonth.toString(), p.images.firstOrNull() ?: "")
                             }

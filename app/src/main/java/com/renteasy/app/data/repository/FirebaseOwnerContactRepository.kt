@@ -4,6 +4,8 @@ import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.renteasy.app.data.api.OwnerContactApi
+import com.renteasy.app.data.network.IdTokenProvider
 import com.renteasy.app.domain.repository.OwnerContactRepository
 import kotlinx.coroutines.tasks.await
 import java.util.Collections
@@ -13,7 +15,9 @@ import javax.inject.Singleton
 @Singleton
 class FirebaseOwnerContactRepository @Inject constructor(
     private val auth: FirebaseAuth,
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore,
+    private val ownerContactApi: OwnerContactApi,
+    private val tokenProvider: IdTokenProvider
 ) : OwnerContactRepository {
 
     // A client can only clean the properties it owns, so run the idempotent
@@ -26,14 +30,19 @@ class FirebaseOwnerContactRepository @Inject constructor(
         if (ownerId.isBlank()) return Result.success(null)
 
         return try {
-            val snapshot = firestore.collection("users").document(ownerId).get().await()
-            val phone = snapshot.getString("phone")
+            val token = tokenProvider.idToken()?.takeIf { it.isNotBlank() }
+                ?: return Result.success(null)
+            val envelope = ownerContactApi.getOwnerContact("Bearer $token", ownerId)
+            if (!envelope.ok) {
+                return Result.failure(Exception(envelope.error?.message ?: "Owner contact is unavailable."))
+            }
+            val phone = envelope.data?.phone
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
             Result.success(phone)
         } catch (e: Exception) {
-            // Access-denied or network failures fail closed: the Call action
-            // stays hidden instead of leaking or crashing.
+            // Membership, access-denied, or network failures fail closed: the
+            // Call action stays hidden instead of leaking or crashing.
             Result.failure(e)
         }
     }

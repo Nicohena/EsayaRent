@@ -381,6 +381,9 @@ fun RentEasyNavGraph(
                 onBack = { navController.popBackStack() },
                 onNavigateToChat = { targetId, targetName, title, price, image ->
                     navController.navigate(Screen.Chat.createRoute(targetId, targetName, title, price, image))
+                },
+                onNavigateToMembership = {
+                    navController.navigate(Screen.Membership.route)
                 }
             )
         }
