@@ -194,6 +194,16 @@ export const adminClientActions = String.raw`    async function loadMessages() {
     }
 
     async function openPanel() {
+      try {
+        await authorizedFetch("/admin/session");
+      } catch (err) {
+        if (err && err.status === 403) {
+          var forbidden = new Error("This account does not have admin access. Sign in with an admin account.");
+          forbidden.status = 403;
+          throw forbidden;
+        }
+        throw err;
+      }
       var payload = decodeJwtPayload(state.idToken);
       var email = (payload && (payload.email || payload.user_id)) || state.email || "Admin";
       state.email = String(email);
@@ -233,7 +243,7 @@ export const adminClientActions = String.raw`    async function loadMessages() {
         await openPanel();
       } catch (err) {
         clearSession();
-        showLoginError((err && err.message) || "Sign-in failed. Please try again.");
+        showLoginView((err && err.message) || "Sign-in failed. Please try again.");
       } finally {
         $("loginBtn").disabled = false;
         $("loginBtn").textContent = "Sign in";
@@ -350,7 +360,9 @@ export const adminClientActions = String.raw`    async function loadMessages() {
     restoreSession();
     bindEvents();
     if (state.idToken && state.refreshToken) {
-      openPanel().catch(function () { handleSessionExpired("Your session expired. Please sign in again."); });
+      openPanel().catch(function (err) {
+        handleSessionExpired((err && err.message) || "Your session expired. Please sign in again.");
+      });
     } else {
       showLoginView("");
     }

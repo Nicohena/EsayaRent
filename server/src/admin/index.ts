@@ -1,4 +1,5 @@
 export { renderAdminPage } from "./page";
+export { handleAdminSession } from "./session";
 
 export {
   handleAdminDocumentUrl,

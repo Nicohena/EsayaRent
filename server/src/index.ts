@@ -10,6 +10,7 @@ import {
   handleAdminUsers,
   handleAdminSendMessage,
   handleAdminMessages,
+  handleAdminSession,
   handleMyMessages,
   renderAdminPage,
 } from "./admin";
@@ -158,6 +159,11 @@ function buildRoutes(request: Request, env: Env): Route[] {
           },
         });
       },
+    },
+    {
+      method: "GET",
+      pattern: /^\/admin\/session$/,
+      handle: (_params, auth) => handleAdminSession(auth as AuthContext),
     },
     {
       method: "GET",
