@@ -27,7 +27,7 @@ class OwnerContactViewModelTest {
     fun `guest never triggers a contact lookup`() {
         val viewModel = OwnerContactViewModel(repository)
 
-        viewModel.load("owner-1", isAuthenticated = false)
+        viewModel.load("owner-1", hasContactAccess = false)
 
         assertNull(viewModel.ownerPhone.value)
         assertEquals(0, repository.lookupCount)
@@ -37,7 +37,7 @@ class OwnerContactViewModelTest {
     fun `blank owner id never triggers a contact lookup`() {
         val viewModel = OwnerContactViewModel(repository)
 
-        viewModel.load("   ", isAuthenticated = true)
+        viewModel.load("   ", hasContactAccess = true)
 
         assertNull(viewModel.ownerPhone.value)
         assertEquals(0, repository.lookupCount)
@@ -48,7 +48,7 @@ class OwnerContactViewModelTest {
         repository.phones["owner-1"] = "+251 911 234 567"
         val viewModel = OwnerContactViewModel(repository)
 
-        viewModel.load("owner-1", isAuthenticated = true)
+        viewModel.load("owner-1", hasContactAccess = true)
 
         assertEquals("+251 911 234 567", viewModel.ownerPhone.value)
         assertEquals(1, repository.lookupCount)
@@ -60,8 +60,8 @@ class OwnerContactViewModelTest {
         repository.phones["owner-2"] = "+251 922 222 222"
         val viewModel = OwnerContactViewModel(repository)
 
-        viewModel.load("owner-1", isAuthenticated = true)
-        viewModel.load("owner-2", isAuthenticated = true)
+        viewModel.load("owner-1", hasContactAccess = true)
+        viewModel.load("owner-2", hasContactAccess = true)
 
         assertEquals("+251 922 222 222", viewModel.ownerPhone.value)
     }
@@ -71,7 +71,7 @@ class OwnerContactViewModelTest {
         repository.failure = true
         val viewModel = OwnerContactViewModel(repository)
 
-        viewModel.load("owner-1", isAuthenticated = true)
+        viewModel.load("owner-1", hasContactAccess = true)
 
         assertNull(viewModel.ownerPhone.value)
     }

@@ -98,9 +98,11 @@ export async function sendFcmNotification(
   }
 
   const firestore = createFirestoreClient(env);
-  const devices = await firestore.queryCollection(`users/${payload.userId}/devices`, {
-    limit: 20,
-  });
+  const devices = await firestore.querySubcollection(
+    `users/${payload.userId}`,
+    "devices",
+    { limit: 20 },
+  );
   if (devices.length === 0) {
     return { sent: 0, failed: 0, removedTokens: 0 };
   }

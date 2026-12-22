@@ -134,6 +134,12 @@ class AddPropertyViewModel @Inject constructor(
                 )
                 return@launch
             }
+            if (state.images.isEmpty()) {
+                _uiState.value = state.copy(
+                    error = "Please upload at least one photo of your property before submitting."
+                )
+                return@launch
+            }
             _uiState.value = state.copy(isLoading = true, error = null)
 
             val location = resolveLocation(state)
@@ -147,7 +153,7 @@ class AddPropertyViewModel @Inject constructor(
                 status = PropertyStatus.DRAFT,
                 listingPaymentStatus = "UNPAID",
                 listingFeePaidTotal = 0,
-                images = state.images.ifEmpty { listOf("https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&q=80&w=800") },
+                images = state.images,
                 category = state.category,
                 bedrooms = state.bedrooms,
                 bathrooms = state.bathrooms,

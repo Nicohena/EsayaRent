@@ -16,6 +16,7 @@ data class BookingDto(
     val totalPrice: Int = 0,
     val status: String = "PENDING",
     val paymentStatus: String = "UNPAID",
+    val statusUpdatedBy: String = "",
     val createdAt: Long = 0L
 ) {
     /** Worker-created bookings are never written from the client; this DTO is read-only. */
@@ -31,6 +32,7 @@ data class BookingDto(
         totalPrice = totalPrice,
         status = try { BookingStatus.valueOf(status) } catch (e: Exception) { BookingStatus.PENDING },
         paymentStatus = PaymentStatus.fromServer(paymentStatus),
+        statusUpdatedBy = statusUpdatedBy,
         createdAt = createdAt
     )
 }

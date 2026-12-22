@@ -54,11 +54,16 @@ fun MyBookingsScreen(
     }
 
     // Filter bookings based on selected tab
-    val filteredBookings = remember(allBookings, selectedTab) {
+    val filteredBookings = remember(allBookings, selectedTab, currentUser?.id) {
+        val uid = currentUser?.id
         when (selectedTab) {
             0 -> allBookings.filter { it.status == BookingStatus.PENDING || it.status == BookingStatus.CONFIRMED }
             1 -> allBookings.filter { it.status == BookingStatus.COMPLETED }
-            else -> allBookings.filter { it.status == BookingStatus.CANCELLED }
+            else -> allBookings.filter {
+                it.status == BookingStatus.CANCELLED &&
+                    uid != null &&
+                    it.statusUpdatedBy == uid
+            }
         }
     }
 

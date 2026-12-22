@@ -225,7 +225,9 @@ export const adminClientReview = String.raw`    function createZoomImage(label, 
           openRejectReasonDialog(
             "Request Listing Changes",
             "Write adjustment instructions for \"" + (item.title || "this listing") + "\". The owner can edit and resubmit.",
-            function (comment) { decideProperty(item, "REQUEST_CHANGES", comment); }
+            function (comment) { decideProperty(item, "REQUEST_CHANGES", comment); },
+            "Send Request",
+            "btn-primary btn-confirm-approve"
           );
         });
 

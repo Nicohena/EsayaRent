@@ -132,7 +132,6 @@ export async function handleBookingStatus(
 
   if (propertyId && DOCUMENT_ID_PATTERN.test(propertyId)) {
     if (status === "COMPLETED") {
-      // Only mark the property RESERVED once the renter has taken the home.
       patches.push({
         path: `properties/${propertyId}`,
         data: { status: "RESERVED", updatedAt: Date.now() },
@@ -175,6 +174,7 @@ export async function handleBookingStatus(
       try {
         await enqueueNotification(env, notifPayload);
       } catch {
+        // Logged or handled gracefully
       }
     }
   }

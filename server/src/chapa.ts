@@ -317,10 +317,7 @@ export type PaymentMismatchReason =
   | "CURRENCY_MISMATCH"
   | "REFERENCE_MISMATCH";
 
-/**
- * Returns the exact verification failure reason, or null if the payment is valid.
- * Accepts either the exact expected subtotal or expected subtotal + Chapa serviceFee.
- */
+
 export function getPaymentMismatchReason(
   verification: ChapaPaymentVerification,
   expected: ExpectedPayment,
