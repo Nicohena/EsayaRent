@@ -9,8 +9,6 @@ import com.renteasy.app.domain.model.*
 import com.renteasy.app.domain.repository.PropertyRepository
 import com.renteasy.app.data.dto.PropertyDto
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,79 +49,6 @@ class FirebasePropertyRepository @Inject constructor(
 
     private val cacheMutex = Mutex()
 
-    init {
-        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
-            try {
-                val snapshot = firestore.collection("properties").limit(1).get().await()
-                if (snapshot.isEmpty) {
-                    val samples = listOf(
-                        Property(
-                            id = "1",
-                            title = "Luxury Villa in Bole",
-                            location = "Bole, Addis Ababa",
-                            district = "Bole",
-                            pricePerMonth = 45000,
-                            status = PropertyStatus.APPROVED,
-                            isVerified = true,
-                            images = listOf("https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&q=80&w=800"),
-                            category = PropertyCategory.HOUSE,
-                            bedrooms = 4,
-                            bathrooms = 3,
-                            areaM2 = 350,
-                            description = "A magnificent luxury villa located in the heart of Bole. Features modern architecture, a spacious garden, and high-end finishes.",
-                            ownerId = "1",
-                            ownerName = "Abebe Kebede",
-                            ownerRating = 4.8f,
-                            createdAt = System.currentTimeMillis() - 86400000
-                        ),
-                        Property(
-                            id = "2",
-                            title = "Modern Studio Kazanchis",
-                            location = "Kazanchis, Addis Ababa",
-                            district = "Kazanchis",
-                            pricePerMonth = 12500,
-                            status = PropertyStatus.APPROVED,
-                            isVerified = false,
-                            images = listOf("https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&q=80&w=800"),
-                            category = PropertyCategory.APARTMENT,
-                            bedrooms = 1,
-                            bathrooms = 1,
-                            areaM2 = 45,
-                            description = "Cozy and modern studio apartment perfect for young professionals. Located within walking distance to major offices.",
-                            ownerId = "2",
-                            ownerName = "Sara Tekle",
-                            ownerRating = 4.5f,
-                            createdAt = System.currentTimeMillis() - 172800000
-                        ),
-                        Property(
-                            id = "3",
-                            title = "Spacious Office, Sarbet",
-                            location = "Sarbet, Addis Ababa",
-                            district = "Sarbet",
-                            pricePerMonth = 18000,
-                            status = PropertyStatus.APPROVED,
-                            isVerified = true,
-                            images = listOf("https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=800"),
-                            category = PropertyCategory.OFFICE,
-                            rooms = 3,
-                            areaM2 = 120,
-                            description = "Professional office space in a secure building. Ideal for startups or small firms.",
-                            ownerId = "3",
-                            ownerName = "Dawit Girma",
-                            ownerRating = 4.2f,
-                            createdAt = System.currentTimeMillis() - 43200000
-                        )
-                    )
-                    for (p in samples) {
-                        firestore.collection("properties").document(p.id).set(PropertyDto.fromDomain(p)).await()
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
     override fun getProperties(): Flow<List<Property>> = callbackFlow {
         _listenerError.value = null
         // Cache first: Room immediately emits whatever was stored by the previous successful sync.
@@ -162,11 +87,7 @@ class FirebasePropertyRepository @Inject constructor(
                     }.filter { it.isPubliclyVisible() }
                         .sortedByDescending { it.createdAt }
                     launch {
-                        // Firestore's own cache can be empty or stale before the first
-                        // server response. Only an authoritative server snapshot may
-                        // replace the Room cache; cache snapshots must never delete
-                        // rows or refresh cachedAt (which would defeat eviction).
-                        if (!snapshot.metadata.isFromCache) {
+                        if (!snapshot.metadata.isFromCache || properties.isNotEmpty()) {
                             persistPublicSnapshot(properties)
                             _lastSynced.value = System.currentTimeMillis()
                             _isOffline.value = false

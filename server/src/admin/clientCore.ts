@@ -317,10 +317,10 @@ export const adminClientCore = String.raw`  <script>
       document.addEventListener("keydown", onConfirmKeydown);
     }
 
-    function openRejectReasonDialog(title, subtitle, onConfirm) {
+    function openRejectReasonDialog(title, subtitle, onConfirm, confirmLabel, btnClass) {
       $("rejectReason").style.display = "block";
-      $("confirmRejectBtn").textContent = "Reject";
-      $("confirmRejectBtn").className = "btn-primary btn-confirm-reject";
+      $("confirmRejectBtn").textContent = confirmLabel || "Reject";
+      $("confirmRejectBtn").className = btnClass || "btn-primary btn-confirm-reject";
       openRejectDialog(title, subtitle, onConfirm);
     }
 `;

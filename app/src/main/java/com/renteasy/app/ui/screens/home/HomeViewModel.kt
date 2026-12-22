@@ -38,7 +38,7 @@ class HomeViewModel @Inject constructor(
     val properties: StateFlow<List<Property>> = combine(
         repository.getProperties().onEach { _isLoading.value = false },
         _selectedCategory,
-        _searchQuery.debounce(200).distinctUntilChanged()
+        _searchQuery.debounce { query -> if (query.isBlank()) 0L else 200L }.distinctUntilChanged()
     ) { list, category, query ->
         val byCategory = if (category == null) list else list.filter { it.category == category }
         if (query.isBlank()) byCategory

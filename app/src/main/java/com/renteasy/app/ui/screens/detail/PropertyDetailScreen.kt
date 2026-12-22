@@ -33,6 +33,8 @@ import com.renteasy.app.domain.model.Amenity
 import com.renteasy.app.domain.model.AmenityIcon
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyStatus
+import com.renteasy.app.domain.model.isMembershipActive
+import com.renteasy.app.domain.model.needsMembershipPayment
 import com.renteasy.app.domain.repository.RatingSummary
 import com.renteasy.app.ui.components.IntentUtils
 import com.renteasy.app.ui.components.OwnerContactViewModel
@@ -49,6 +51,7 @@ fun PropertyDetailScreen(
     onPayAndBook: () -> Unit = {},
     onMessageClick: (String, String, String, String, String) -> Unit,
     onNavigateToVerification: () -> Unit,
+    onNavigateToMembership: () -> Unit = {},
     onSignInRequired: () -> Unit = {},
     viewModel: PropertyDetailViewModel = hiltViewModel(),
     authViewModel: AuthViewModel = hiltViewModel(),
@@ -71,10 +74,17 @@ fun PropertyDetailScreen(
     val isOnline by viewModel.isOnline.collectAsState()
     val ownerPhone by contactViewModel.ownerPhone.collectAsState()
 
-    LaunchedEffect(property?.ownerId, isGuest) {
+    val canContactOwner = currentUser?.isMembershipActive() == true
+    LaunchedEffect(
+        property?.ownerId,
+        canContactOwner,
+        currentUser?.id,
+        currentUser?.membershipStatus,
+        currentUser?.membershipExpiresAt
+    ) {
         contactViewModel.load(
             ownerId = property?.ownerId.orEmpty(),
-            isAuthenticated = !isGuest
+            hasContactAccess = canContactOwner
         )
     }
 
@@ -323,15 +333,18 @@ fun PropertyDetailScreen(
                             }
                         }
                         val phone = ownerPhone
-                        if (!isGuest && !phone.isNullOrBlank()) {
+                        if (!isGuest && canContactOwner && !phone.isNullOrBlank()) {
                             IconCircleButton(Icons.Rounded.Call, "Call owner") {
                                 IntentUtils.dial(context, phone)
                             }
                             Spacer(Modifier.width(8.dp))
                         }
                         IconCircleButton(Icons.AutoMirrored.Outlined.Message, "Message owner") {
-                            if (isGuest) {
+                            val user = currentUser
+                            if (user == null) {
                                 showSignInPrompt = true
+                            } else if (user.needsMembershipPayment()) {
+                                onNavigateToMembership()
                             } else {
                                 onMessageClick(p.ownerId, p.ownerName, p.title, p.pricePerMonth.toString(), p.images.firstOrNull() ?: "")
                             }
@@ -434,7 +447,9 @@ fun PropertyDetailScreen(
                     } else {
                         val user = currentUser
                         if (user != null) {
-                            when (user.verificationLevel) {
+                            if (user.needsMembershipPayment()) {
+                                onNavigateToMembership()
+                            } else when (user.verificationLevel) {
                                 com.renteasy.app.domain.model.UserVerificationLevel.FULLY_VERIFIED,
                                 com.renteasy.app.domain.model.UserVerificationLevel.ID_VERIFIED -> verifiedAction()
                                 com.renteasy.app.domain.model.UserVerificationLevel.PENDING_REVIEW -> {

@@ -22,10 +22,10 @@ class OwnerContactViewModel @Inject constructor(
     private var loadJob: Job? = null
     private var loadedOwnerId: String? = null
 
-    fun load(ownerId: String, isAuthenticated: Boolean) {
+    fun load(ownerId: String, hasContactAccess: Boolean) {
         loadJob?.cancel()
 
-        if (!isAuthenticated || ownerId.isBlank()) {
+        if (!hasContactAccess || ownerId.isBlank()) {
             loadedOwnerId = null
             _ownerPhone.value = null
             return

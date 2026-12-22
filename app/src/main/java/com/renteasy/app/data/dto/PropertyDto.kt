@@ -46,34 +46,7 @@ data class PropertyDto(
         currency = currency,
         isVerified = isVerified,
         status = try { PropertyStatus.valueOf(status) } catch (e: Exception) { PropertyStatus.PENDING },
-        images = images.mapIndexed { index, img ->
-            if (img.startsWith("content://") || img.startsWith("file:/")) {
-                val resolvedCat = try { PropertyCategory.valueOf(category) } catch (e: Exception) { PropertyCategory.HOUSE }
-                val list = when (resolvedCat) {
-                    PropertyCategory.APARTMENT -> listOf(
-                        "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&q=80&w=800",
-                        "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&q=80&w=800",
-                        "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&q=80&w=800"
-                    )
-                    PropertyCategory.HOUSE -> listOf(
-                        "https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&q=80&w=800",
-                        "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&q=80&w=800",
-                        "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&q=80&w=800"
-                    )
-                    PropertyCategory.GUEST -> listOf(
-                        "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80&w=800",
-                        "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&q=80&w=800"
-                    )
-                    PropertyCategory.OFFICE -> listOf(
-                        "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=800",
-                        "https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&q=80&w=800"
-                    )
-                }
-                list.getOrElse(index % list.size) { list[0] }
-            } else {
-                img
-            }
-        },
+        images = images,
         category = try { PropertyCategory.valueOf(category) } catch (e: Exception) { PropertyCategory.HOUSE },
         bedrooms = bedrooms,
         bathrooms = bathrooms,

@@ -10,6 +10,7 @@ import {
   handleAdminUsers,
   handleAdminSendMessage,
   handleAdminMessages,
+  handleAdminSession,
   handleMyMessages,
   renderAdminPage,
 } from "./admin";
@@ -40,6 +41,11 @@ import {
   handleListingPaymentIntent,
   handleListingPriceAdjustment,
 } from "./listingPayments";
+import {
+  handleGetMembershipPayment,
+  handleMembershipIntent,
+} from "./membership";
+import { handleGetOwnerContact } from "./ownerContact";
 import {
   handleTestNotification,
   processNotificationsOutbox,
@@ -153,6 +159,11 @@ function buildRoutes(request: Request, env: Env): Route[] {
           },
         });
       },
+    },
+    {
+      method: "GET",
+      pattern: /^\/admin\/session$/,
+      handle: (_params, auth) => handleAdminSession(auth as AuthContext),
     },
     {
       method: "GET",
@@ -283,6 +294,23 @@ function buildRoutes(request: Request, env: Env): Route[] {
       pattern: /^\/listings\/payment\/([^/]+)$/,
       handle: (params, auth) =>
         handleGetListingPayment(request, auth as AuthContext, env, params[0] ?? ""),
+    },
+    {
+      method: "POST",
+      pattern: /^\/membership\/intent$/,
+      handle: (_params, auth) => handleMembershipIntent(request, auth as AuthContext, env),
+    },
+    {
+      method: "GET",
+      pattern: /^\/membership\/payment\/([^/]+)$/,
+      handle: (params, auth) =>
+        handleGetMembershipPayment(request, auth as AuthContext, env, params[0] ?? ""),
+    },
+    {
+      method: "GET",
+      pattern: /^\/owners\/([^/]+)\/contact$/,
+      handle: (params, auth) =>
+        handleGetOwnerContact(request, auth as AuthContext, env, params[0] ?? ""),
     },
     {
       method: "POST",

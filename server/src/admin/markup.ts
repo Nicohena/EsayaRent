@@ -19,7 +19,7 @@ export const adminMarkup = String.raw`  <div class="page">
 
     <section id="loginView" class="panel login-panel">
       <h2 class="panel-title">Admin sign in</h2>
-      <p class="panel-copy">Use your RentEasy admin email and password.</p>
+      <p class="panel-copy">Use your RentEasy admin email and password. Only accounts with admin access can sign in.</p>
       <form id="loginForm" class="login-form" novalidate>
         <div class="field">
           <label for="email">Email</label>

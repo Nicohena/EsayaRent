@@ -27,6 +27,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.renteasy.app.domain.model.MEMBERSHIP_FEE_ETB
+import com.renteasy.app.domain.model.isMembershipActive
+import com.renteasy.app.domain.model.needsMembershipPayment
 import com.renteasy.app.ui.components.IntentUtils
 import com.renteasy.app.ui.components.OwnerContactViewModel
 import com.renteasy.app.ui.theme.*
@@ -53,6 +56,7 @@ fun ChatScreen(
     propertyImage: String,
     onBack: () -> Unit,
     onNavigateToChat: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
+    onNavigateToMembership: () -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel(),
     contactViewModel: OwnerContactViewModel = hiltViewModel()
 ) {
@@ -60,7 +64,20 @@ fun ChatScreen(
         ChatListScreen(
             onBack = onBack,
             onNavigateToChat = onNavigateToChat,
+            onNavigateToMembership = onNavigateToMembership,
             authViewModel = authViewModel
+        )
+        return
+    }
+
+    val currentUser by authViewModel.currentUser.collectAsState(initial = null)
+    val isGuest = currentUser == null
+    val membershipBlocked = currentUser?.needsMembershipPayment() == true
+    if (isGuest || membershipBlocked) {
+        ChatAccessGate(
+            isGuest = isGuest,
+            onBack = onBack,
+            onNavigateToMembership = onNavigateToMembership
         )
         return
     }
@@ -70,7 +87,6 @@ fun ChatScreen(
     var isOwnerTyping by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    val currentUser by authViewModel.currentUser.collectAsState(initial = null)
     val firstName = remember(ownerName) { ownerName.substringBefore(" ") }
     
     val chatId = remember(currentUser, ownerId) {
@@ -82,8 +98,16 @@ fun ChatScreen(
     val contactPhone by contactViewModel.ownerPhone.collectAsState()
     var chatExists by remember(chatId) { mutableStateOf(false) }
 
-    LaunchedEffect(ownerId, currentUser?.id) {
-        contactViewModel.load(ownerId, isAuthenticated = currentUser != null)
+    LaunchedEffect(
+        ownerId,
+        currentUser?.id,
+        currentUser?.membershipStatus,
+        currentUser?.membershipExpiresAt
+    ) {
+        contactViewModel.load(
+            ownerId,
+            hasContactAccess = currentUser?.isMembershipActive() == true
+        )
     }
 
     LaunchedEffect(chatId, currentUser?.id) {
@@ -397,16 +421,19 @@ fun ChatBubble(message: Message) {
 fun ChatListScreen(
     onBack: () -> Unit,
     onNavigateToChat: (String, String, String, String, String) -> Unit,
+    onNavigateToMembership: () -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel()
 ) {
     val currentUser by authViewModel.currentUser.collectAsState(initial = null)
+    val membershipBlocked = currentUser?.needsMembershipPayment() == true
     val firestore = remember { FirebaseFirestore.getInstance() }
     val conversations = remember { mutableStateListOf<Map<String, Any>>() }
     var isLoading by remember { mutableStateOf(true) }
 
     DisposableEffect(currentUser) {
-        val userId = currentUser?.id ?: "guest"
-        if (userId == "guest") {
+        val userId = currentUser?.id
+        if (userId == null || membershipBlocked) {
+            conversations.clear()
             isLoading = false
             onDispose {}
         } else {
@@ -488,34 +515,17 @@ fun ChatListScreen(
         ) {
             if (currentUser == null) {
                 // If in guest mode, show the lock screen
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(64.dp)
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        "Sign In Required",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Please sign in or create an account to view your messages and chat with room owners.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                ChatAccessContent(
+                    isGuest = true,
+                    onNavigateToMembership = onNavigateToMembership,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (membershipBlocked) {
+                ChatAccessContent(
+                    isGuest = false,
+                    onNavigateToMembership = onNavigateToMembership,
+                    modifier = Modifier.fillMaxSize()
+                )
             } else if (isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -694,6 +704,82 @@ fun ChatListScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatAccessGate(
+    isGuest: Boolean,
+    onBack: () -> Unit,
+    onNavigateToMembership: () -> Unit
+) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("Messages", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        ChatAccessContent(
+            isGuest = isGuest,
+            onNavigateToMembership = onNavigateToMembership,
+            modifier = Modifier.fillMaxSize().padding(padding)
+        )
+    }
+}
+
+@Composable
+private fun ChatAccessContent(
+    isGuest: Boolean,
+    onNavigateToMembership: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            Icons.Rounded.Lock,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(64.dp)
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            if (isGuest) "Sign In Required" else "Membership Required",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (isGuest) {
+                "Please sign in or create an account to view your messages and chat with room owners."
+            } else {
+                "An active RentEasy renter membership is required to message owners. " +
+                    "Pay ${MEMBERSHIP_FEE_ETB} ETB per year to activate or renew your membership."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        if (!isGuest) {
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = onNavigateToMembership,
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Activate Membership – ${MEMBERSHIP_FEE_ETB} ETB")
             }
         }
     }

@@ -40,5 +40,6 @@ data class Booking(
     val totalPrice: Int,
     val status: BookingStatus = BookingStatus.PENDING,
     val paymentStatus: PaymentStatus = PaymentStatus.UNPAID,
+    val statusUpdatedBy: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )

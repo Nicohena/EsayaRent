@@ -7,6 +7,7 @@ import {
   successEnvelope,
 } from "./errors";
 import { createFirestoreClient } from "./firebase";
+import { membershipAccessStatus } from "./membership";
 import type { AuthContext, Env, FirestoreDocument } from "./types";
 
 const DOCUMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -61,6 +62,14 @@ export async function handleCreateBookingRequest(
     const ownerId = typeof property.ownerId === "string" ? property.ownerId : "";
     if (ownerId === auth.uid) {
       throw new ForbiddenError("You cannot request your own property.");
+    }
+
+    const user = await firestore.getDocument(`users/${auth.uid}`);
+    if (!user) throw new NotFoundError("User profile not found.");
+    if (membershipAccessStatus(user) === "INACTIVE") {
+      throw new ForbiddenError(
+        "Your RentEasy renter membership is not active. Pay 50 ETB per year in Profile > Membership to send booking requests.",
+      );
     }
 
     const images = Array.isArray(property.images)
