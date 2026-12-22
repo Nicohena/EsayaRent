@@ -131,10 +131,12 @@ export const adminClientReview = String.raw`    function createZoomImage(label, 
       head.appendChild(who);
       var badges = makeEl("div", "badges");
       badges.appendChild(makeEl("span", "badge badge-renter", String(item.category || "HOUSE")));
-      var payStatus = String(item.listingPaymentStatus || "UNPAID").toUpperCase();
+      var payStatus = String(item.listingPaymentStatus || "FREE").toUpperCase();
       var feeTotal = Number(item.listingFeePaidTotal || 0);
-      var payLabel = payStatus === "PAID" ? "PAID · " + formatPrice(feeTotal, item.currency) : "PAYMENT: " + payStatus;
-      var payBadgeClass = payStatus === "PAID" ? "badge badge-active" : (payStatus === "INITIATED" ? "badge badge-owner" : "badge badge-pending");
+      var payLabel = payStatus === "PAID"
+        ? "PAID · " + formatPrice(feeTotal, item.currency)
+        : "FREE LISTING";
+      var payBadgeClass = payStatus === "PAID" ? "badge badge-active" : "badge badge-pending";
       badges.appendChild(makeEl("span", payBadgeClass, payLabel));
       badges.appendChild(makeEl("span", statusBadgeClass(item.status), String(item.status || "PENDING_REVIEW")));
       head.appendChild(badges);
@@ -168,7 +170,7 @@ export const adminClientReview = String.raw`    function createZoomImage(label, 
       var info = makeEl("div", "property-main");
       info.appendChild(makeEl("h3", "property-title", item.title || "Untitled listing"));
       var price = makeEl("p", "property-price", formatPrice(item.pricePerMonth, item.currency));
-      price.appendChild(makeEl("span", "", " / month"));
+      price.appendChild(makeEl("span", "", " / day"));
       info.appendChild(price);
       var meta = makeEl("div", "property-meta");
       meta.appendChild(makeEl("span", "", (item.location || "Unknown location") + (item.district ? ", " + item.district : "")));
@@ -180,8 +182,8 @@ export const adminClientReview = String.raw`    function createZoomImage(label, 
 
       var payBox = makeEl("div", "property-payment-box" + (payStatus === "PAID" ? " paid" : ""));
       var statusPart = document.createElement("span");
-      statusPart.appendChild(makeEl("strong", "", "Listing fee: "));
-      statusPart.appendChild(document.createTextNode(payStatus + (feeTotal > 0 ? " (" + formatPrice(feeTotal, item.currency) + ")" : "")));
+      statusPart.appendChild(makeEl("strong", "", "Listing type: "));
+      statusPart.appendChild(document.createTextNode(payStatus === "PAID" ? ("PAID (" + formatPrice(feeTotal, item.currency) + ")") : "Free listing (3% booking service fee)"));
       payBox.appendChild(statusPart);
       if (item.listingFeeTxRef) {
         var refPart = document.createElement("span");
