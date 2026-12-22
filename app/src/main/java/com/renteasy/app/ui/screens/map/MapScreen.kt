@@ -29,6 +29,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.FolderOverlay
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun MapScreen(
     onPropertyClick: (String) -> Unit,
     viewModel: MapViewModel = hiltViewModel()
