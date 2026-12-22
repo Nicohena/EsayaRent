@@ -95,14 +95,16 @@ class WorkerListingPaymentRepository @Inject constructor(
     suspend fun sendFreeBookingRequest(
         propertyId: String,
         startDate: Long? = null,
-        endDate: Long? = null
+        endDate: Long? = null,
+        days: Int? = null
     ): Result<FreeBookingResponseDto> = runCatching {
         val env = api.createFreeBookingRequest(
             authorization = requireBearerToken(),
             request = FreeBookingRequest(
                 propertyId = propertyId,
                 startDate = startDate,
-                endDate = endDate
+                endDate = endDate,
+                days = days
             )
         )
         if (!env.ok || env.data == null) {

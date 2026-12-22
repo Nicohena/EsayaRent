@@ -22,6 +22,11 @@ sealed class PaymentResult<out T> {
  * `paymentStatus` or `payments/{txRef}`; only the Worker can do that.
  */
 interface PaymentRepository {
-    suspend fun createIntent(propertyId: String, startDate: Long, endDate: Long): PaymentResult<PaymentIntent>
+    suspend fun createIntent(
+        propertyId: String,
+        startDate: Long,
+        endDate: Long,
+        bookingId: String? = null
+    ): PaymentResult<PaymentIntent>
     suspend fun getPayment(txRef: String): PaymentResult<Payment>
 }

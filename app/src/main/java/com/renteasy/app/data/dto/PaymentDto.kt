@@ -23,7 +23,8 @@ data class PaymentIntentRequest(
     /** ISO-8601 calendar date (`yyyy-MM-dd`, UTC). */
     val startDate: String,
     /** ISO-8601 calendar date (`yyyy-MM-dd`, UTC). */
-    val endDate: String
+    val endDate: String,
+    val bookingId: String? = null
 )
 
 data class PaymentIntentDto(

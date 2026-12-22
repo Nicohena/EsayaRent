@@ -14,7 +14,8 @@ data class PriceAdjustmentRequest(
 data class FreeBookingRequest(
     val propertyId: String,
     val startDate: Long? = null,
-    val endDate: Long? = null
+    val endDate: Long? = null,
+    val days: Int? = null
 )
 
 data class ListingPaymentIntentDto(

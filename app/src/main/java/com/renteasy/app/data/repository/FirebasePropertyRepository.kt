@@ -241,13 +241,9 @@ class FirebasePropertyRepository @Inject constructor(
                 "bedrooms" to property.bedrooms,
                 "bathrooms" to property.bathrooms,
                 "areaM2" to property.areaM2,
-                "category" to property.category.name
+                "category" to property.category.name,
+                "pricePerMonth" to property.pricePerMonth
             )
-            // Paid listings must adjust pricePerMonth through the Worker so the 3%
-            // upgrade fee or decrease refund is always computed server-side.
-            if (property.listingPaymentStatus != "PAID") {
-                updates["pricePerMonth"] = property.pricePerMonth
-            }
             firestore.collection("properties").document(property.id).update(updates).await()
             cacheProperty(property.id, property)
             Result.success(Unit)
