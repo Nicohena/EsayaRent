@@ -28,7 +28,7 @@ import com.renteasy.app.ui.theme.VerifiedGreen
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.FolderOverlay
 
-@OptIn(ExperimentalMaterial3Api::class)w
+@OptIn(ExperimentalMaterial3Api::class)
 fun MapScreen(
     onPropertyClick: (String) -> Unit,
     viewModel: MapViewModel = hiltViewModel()
