@@ -93,8 +93,31 @@ export async function handleBookingStatus(
     }
   }
 
-  const updatedAt = new Date().toISOString();
   const propertyId = typeof booking.propertyId === "string" ? booking.propertyId.trim() : "";
+  if (status === "CONFIRMED" && propertyId && DOCUMENT_ID_PATTERN.test(propertyId)) {
+    const existingBookings = await firestore.queryCollection("bookings", {
+      whereEquals: { field: "propertyId", value: propertyId },
+      limit: 200,
+    });
+    const targetStart = typeof booking.checkInDate === "number" ? booking.checkInDate : null;
+    const targetEnd = typeof booking.checkOutDate === "number" ? booking.checkOutDate : null;
+    const hasOverlap = existingBookings.some((other) => {
+      if (other.id === id) return false;
+      const otherStatus = typeof other.data.status === "string" ? other.data.status.toUpperCase() : "";
+      if (otherStatus !== "CONFIRMED" && otherStatus !== "COMPLETED") return false;
+      const otherStart = typeof other.data.checkInDate === "number" ? other.data.checkInDate : null;
+      const otherEnd = typeof other.data.checkOutDate === "number" ? other.data.checkOutDate : null;
+      if (targetStart !== null && targetEnd !== null && otherStart !== null && otherEnd !== null) {
+        return targetStart < otherEnd && otherStart < targetEnd;
+      }
+      return true;
+    });
+    if (hasOverlap) {
+      throw notEligible("This property already has a confirmed booking for the selected dates.");
+    }
+  }
+
+  const updatedAt = new Date().toISOString();
   const propertyTitle = typeof booking.propertyTitle === "string" ? booking.propertyTitle : "your booking";
   const patches: Array<{ path: string; data: FirestoreDocument }> = [
     {
