@@ -73,7 +73,7 @@ class MapViewModelTest {
             val viewModel = createViewModel(
                 listOf(
                     property("legacy-bole", PropertyStatus.APPROVED, district = "Bole"),
-                    property("unknown", PropertyStatus.APPROVED, district = "Kirkos")
+                    property("unknown", PropertyStatus.APPROVED, district = "UnknownPlace")
                 )
             )
             val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {

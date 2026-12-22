@@ -32,24 +32,60 @@ data class ResolvedLocation(
  * The centroids are approximate starting points for backfill/fallback use, not confirmed
  * addresses. Keep in sync with `scripts/backfill-property-coordinates.mjs`.
  */
-object AddisAbabaGeo {
+object EthiopiaGeo {
 
-    const val MIN_LATITUDE = 8.8
-    const val MAX_LATITUDE = 9.2
-    const val MIN_LONGITUDE = 38.6
-    const val MAX_LONGITUDE = 39.0
+    const val MIN_LATITUDE = 3.4
+    const val MAX_LATITUDE = 14.9
+    const val MIN_LONGITUDE = 33.0
+    const val MAX_LONGITUDE = 48.0
 
     const val OUT_OF_BOUNDS_MESSAGE =
-        "Place the pin inside Addis Ababa (8.8–9.2 N, 38.6–39.0 E)."
+        "Place the pin inside Ethiopia (3.4–14.9 N, 33.0–48.0 E)."
 
     /** Meskel Square area, used when a listing has no district we can resolve. */
     val CENTER = GeoCoordinate(latitude = 9.0192, longitude = 38.7525)
 
     val DISTRICT_CENTROIDS: Map<String, GeoCoordinate> = linkedMapOf(
+        // Addis Ababa sub-cities & neighbourhoods (ordered before "addis ababa" so specific matches win)
         "bole" to GeoCoordinate(9.008, 38.789),
         "kazanchis" to GeoCoordinate(9.022, 38.763),
         "sarbet" to GeoCoordinate(8.995, 38.735),
-        "piassa" to GeoCoordinate(9.035, 38.751)
+        "piassa" to GeoCoordinate(9.035, 38.751),
+        "kirkos" to GeoCoordinate(9.005, 38.759),
+        "yeka" to GeoCoordinate(9.036, 38.806),
+        "arada" to GeoCoordinate(9.038, 38.753),
+        "lideta" to GeoCoordinate(9.014, 38.732),
+        "kolfe" to GeoCoordinate(9.026, 38.704),
+        "gulele" to GeoCoordinate(9.062, 38.742),
+        "nifas silk" to GeoCoordinate(8.972, 38.745),
+        "lafto" to GeoCoordinate(8.965, 38.738),
+        "akaki" to GeoCoordinate(8.885, 38.785),
+        "kality" to GeoCoordinate(8.912, 38.775),
+        "lemi kura" to GeoCoordinate(9.025, 38.845),
+        "addis ababa" to GeoCoordinate(9.0192, 38.7525),
+        // Major Ethiopian cities
+        "adama" to GeoCoordinate(8.5400, 39.2700),
+        "nazret" to GeoCoordinate(8.5400, 39.2700),
+        "bishoftu" to GeoCoordinate(8.7523, 38.9785),
+        "debre zeit" to GeoCoordinate(8.7523, 38.9785),
+        "hawassa" to GeoCoordinate(7.0621, 38.4763),
+        "bahir dar" to GeoCoordinate(11.5742, 37.3614),
+        "mekelle" to GeoCoordinate(13.4967, 39.4753),
+        "gondar" to GeoCoordinate(12.6030, 37.4521),
+        "dire dawa" to GeoCoordinate(9.6009, 41.8501),
+        "jimma" to GeoCoordinate(7.6734, 36.8344),
+        "dessie" to GeoCoordinate(11.1300, 39.6333),
+        "jijiga" to GeoCoordinate(9.3500, 42.8000),
+        "shashamane" to GeoCoordinate(7.2000, 38.6000),
+        "arba minch" to GeoCoordinate(6.0333, 37.5500),
+        "harar" to GeoCoordinate(9.3139, 42.1182),
+        "asosa" to GeoCoordinate(10.0667, 34.5333),
+        "semera" to GeoCoordinate(11.7934, 41.0058),
+        "gambela" to GeoCoordinate(8.2500, 34.5833),
+        "hosanna" to GeoCoordinate(7.5500, 37.8500),
+        "wolaita sodo" to GeoCoordinate(6.8600, 37.7600),
+        "axum" to GeoCoordinate(14.1211, 38.7234),
+        "lalibela" to GeoCoordinate(12.0322, 39.0476)
     )
 
     fun isWithinBounds(latitude: Double, longitude: Double): Boolean =
@@ -111,4 +147,17 @@ object AddisAbabaGeo {
 
     private fun normalizeDistrict(district: String): String =
         district.trim().lowercase(Locale.US)
+
+    /** Returns the closest known Ethiopian city/district display name for offline fallback. */
+    fun nearestPlaceName(latitude: Double, longitude: Double): String? {
+        if (!isWithinBounds(latitude, longitude)) return null
+        val best = DISTRICT_CENTROIDS.entries.minByOrNull { (_, coord) ->
+            val dLat = coord.latitude - latitude
+            val dLng = coord.longitude - longitude
+            dLat * dLat + dLng * dLng
+        } ?: return null
+        return best.key.split(" ").joinToString(" ") { word ->
+            word.replaceFirstChar { it.uppercase(Locale.US) }
+        }
+    }
 }

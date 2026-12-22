@@ -32,15 +32,15 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.FolderOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import com.renteasy.app.domain.model.AddisAbabaGeo
+import com.renteasy.app.domain.model.EthiopiaGeo
 import com.renteasy.app.domain.model.GeoCoordinate
 import java.util.Locale
 import kotlin.math.ceil
 
 internal const val DEFAULT_MAP_ZOOM = 13f
-internal const val MIN_MAP_ZOOM = 11.0
+internal const val MIN_MAP_ZOOM = 5.5
 internal const val MAX_MAP_ZOOM = 20.0
-private const val MAP_EDGE_MARGIN = 0.15
+private const val MAP_EDGE_MARGIN = 0.5
 
 /** Formats a compact map badge, e.g. 45000 -> "45k ETB" and 12500 -> "12.5k ETB". */
 internal fun formatMapPrice(pricePerMonth: Int): String {
@@ -61,7 +61,7 @@ internal fun formatMapPrice(pricePerMonth: Int): String {
  */
 @Composable
 fun rememberOsmMapView(
-    initialCenter: GeoCoordinate = AddisAbabaGeo.CENTER,
+    initialCenter: GeoCoordinate = EthiopiaGeo.CENTER,
     initialZoom: Float = DEFAULT_MAP_ZOOM
 ): MapView {
     val context = LocalContext.current
@@ -79,10 +79,10 @@ fun rememberOsmMapView(
             controller.setCenter(GeoPoint(initialCenter.latitude, initialCenter.longitude))
             setScrollableAreaLimitDouble(
                 BoundingBox(
-                    AddisAbabaGeo.MAX_LATITUDE + MAP_EDGE_MARGIN,
-                    AddisAbabaGeo.MAX_LONGITUDE + MAP_EDGE_MARGIN,
-                    AddisAbabaGeo.MIN_LATITUDE - MAP_EDGE_MARGIN,
-                    AddisAbabaGeo.MIN_LONGITUDE - MAP_EDGE_MARGIN
+                    EthiopiaGeo.MAX_LATITUDE + MAP_EDGE_MARGIN,
+                    EthiopiaGeo.MAX_LONGITUDE + MAP_EDGE_MARGIN,
+                    EthiopiaGeo.MIN_LATITUDE - MAP_EDGE_MARGIN,
+                    EthiopiaGeo.MIN_LONGITUDE - MAP_EDGE_MARGIN
                 )
             )
         }

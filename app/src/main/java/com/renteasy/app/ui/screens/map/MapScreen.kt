@@ -21,7 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.renteasy.app.domain.model.AddisAbabaGeo
+import coil.compose.AsyncImage
+import com.renteasy.app.domain.model.EthiopiaGeo
 import com.renteasy.app.domain.model.GeoCoordinate
 import com.renteasy.app.ui.theme.VerifiedGreen
 import org.osmdroid.util.GeoPoint
@@ -45,7 +46,7 @@ fun MapScreen(
         restoredCamera
             ?.let { GeoCoordinate(it.latitude, it.longitude) }
             ?: viewModel.selectedProperty.value?.coordinate
-            ?: AddisAbabaGeo.CENTER
+            ?: EthiopiaGeo.CENTER
     }
     val mapView = rememberOsmMapView(
         initialCenter = initialCenter,
