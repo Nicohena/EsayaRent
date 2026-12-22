@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -21,20 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.renteasy.app.ui.components.IntentUtils
-import com.renteasy.app.ui.components.OwnerContactViewModel
 import com.renteasy.app.ui.theme.*
-import kotlinx.coroutines.*
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.renteasy.app.ui.navigation.AuthViewModel
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 
 data class Message(
     val id: String,
@@ -54,7 +48,7 @@ fun ChatScreen(
     onBack: () -> Unit,
     onNavigateToChat: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
     authViewModel: AuthViewModel = hiltViewModel(),
-    contactViewModel: OwnerContactViewModel = hiltViewModel()
+    chatViewModel: ChatViewModel = hiltViewModel()
 ) {
     if (ownerId == "general") {
         ChatListScreen(
@@ -66,63 +60,23 @@ fun ChatScreen(
     }
 
     var messageText by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    var isOwnerTyping by remember { mutableStateOf(false) }
-
-    val context = LocalContext.current
     val currentUser by authViewModel.currentUser.collectAsState(initial = null)
-    val firstName = remember(ownerName) { ownerName.substringBefore(" ") }
-    
+
     val chatId = remember(currentUser, ownerId) {
         val renterId = currentUser?.id ?: "guest"
         if (renterId < ownerId) "${renterId}_${ownerId}" else "${ownerId}_${renterId}"
     }
 
-    val firestore = remember { FirebaseFirestore.getInstance() }
-    val contactPhone by contactViewModel.ownerPhone.collectAsState()
-    var chatExists by remember(chatId) { mutableStateOf(false) }
-
-    LaunchedEffect(ownerId, currentUser?.id) {
-        contactViewModel.load(ownerId, isAuthenticated = currentUser != null)
-    }
-
-    LaunchedEffect(chatId, currentUser?.id) {
-        if (currentUser != null) {
-            firestore.collection("chats").document(chatId).get()
-                .addOnSuccessListener { doc -> chatExists = doc.exists() }
-        }
-    }
-
-    val messages = remember { mutableStateListOf<Message>() }
-
-    DisposableEffect(chatId) {
-        val subscription = firestore.collection("chats").document(chatId).collection("messages")
-            .orderBy("timestamp", Query.Direction.ASCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    error.printStackTrace()
-                    return@addSnapshotListener
-                }
-                if (snapshot != null) {
-                    messages.clear()
-                    for (doc in snapshot.documents) {
-                        val text = doc.getString("text") ?: ""
-                        val senderId = doc.getString("senderId") ?: ""
-                        val timestamp = doc.getLong("timestamp") ?: 0L
-                        val timeStr = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(timestamp))
-                        messages.add(
-                            Message(
-                                id = doc.id,
-                                text = text,
-                                time = timeStr,
-                                isFromMe = senderId == (currentUser?.id ?: "guest")
-                            )
-                        )
-                    }
-                }
-            }
-        onDispose {
-            subscription.remove()
+    val chatMessages by chatViewModel.getMessages(chatId).collectAsState(initial = emptyList())
+    val messages = remember(chatMessages, currentUser) {
+        chatMessages.map { chatMsg ->
+            val timeStr = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(chatMsg.timestamp))
+            Message(
+                id = chatMsg.id,
+                text = chatMsg.text,
+                time = timeStr,
+                isFromMe = chatMsg.senderId == (currentUser?.id ?: "")
+            )
         }
     }
 
@@ -132,7 +86,6 @@ fun ChatScreen(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // ── Person avatar — shows the owner's initial, NOT the room photo ──
                         Box(contentAlignment = Alignment.BottomEnd) {
                             Surface(
                                 shape = CircleShape,
@@ -148,7 +101,13 @@ fun ChatScreen(
                                     )
                                 }
                             }
-                            // Status dot removed: presence is not tracked live
+                            Surface(
+                                color = VerifiedGreen,
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                            ) {}
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
@@ -158,12 +117,21 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                propertyTitle.ifBlank { "Direct Chat" },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(VerifiedGreen)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "ACTIVE NOW",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    letterSpacing = 0.5.sp
+                                )
+                            }
                         }
                     }
                 },
@@ -173,19 +141,14 @@ fun ChatScreen(
                     }
                 },
                 actions = {
-                    val phone = contactPhone
-                    if (currentUser != null && !phone.isNullOrBlank()) {
-                        IconButton(onClick = { IntentUtils.dial(context, phone) }) {
-                            Icon(Icons.Rounded.Call, "Call", tint = MaterialTheme.colorScheme.onBackground)
-                        }
-                    }
+                    IconButton(onClick = { }) { Icon(Icons.Rounded.Call, null, tint = MaterialTheme.colorScheme.onBackground) }
+                    IconButton(onClick = { }) { Icon(Icons.Outlined.MoreVert, null, tint = MaterialTheme.colorScheme.onBackground) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            // --- Property Info Header ---
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface,
@@ -225,30 +188,7 @@ fun ChatScreen(
                     ChatBubble(msg)
                 }
 
-                if (isOwnerTyping) {
-                    item {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                "$firstName is typing",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(10.dp),
-                                strokeWidth = 1.5.dp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-
                 item {
-                    // Trust Banner in chat
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                         shape = RoundedCornerShape(12.dp),
@@ -272,12 +212,18 @@ fun ChatScreen(
                 }
             }
 
-            // --- Message Input ---
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = { },
+                        modifier = Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), CircleShape)
+                    ) {
+                        Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.width(12.dp))
                     TextField(
                         value = messageText,
                         onValueChange = { messageText = it },
@@ -289,64 +235,28 @@ fun ChatScreen(
                             disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent
-                        )
+                        ),
+                        trailingIcon = {
+                            IconButton(onClick = { }) { Icon(Icons.Rounded.SentimentSatisfiedAlt, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
                     )
                     Spacer(Modifier.width(12.dp))
                     IconButton(
                         onClick = {
                             if (messageText.isNotBlank()) {
-                                val signedInUser = currentUser
-                                if (signedInUser == null) {
-                                    android.widget.Toast.makeText(context, "Please sign in to send a message.", android.widget.Toast.LENGTH_SHORT).show()
-                                    return@IconButton
-                                }
-                                val userMessage = messageText.trim()
-                                val senderId = signedInUser.id
-                                val now = System.currentTimeMillis()
-                                val msgData = hashMapOf(
-                                    "text" to userMessage,
-                                    "senderId" to senderId,
-                                    "timestamp" to now
-                                )
-                                messageText = ""
-
-                                val chatDocRef = firestore.collection("chats").document(chatId)
-                                val writeChatMetaTask = if (chatExists) {
-                                    chatDocRef.update(
-                                        mapOf(
-                                            "lastMessage" to userMessage,
-                                            "timestamp" to now
-                                        )
-                                    )
-                                } else {
-                                    val chatMeta = hashMapOf(
-                                        "chatId" to chatId,
-                                        "participants" to listOf(senderId, ownerId).distinct(),
-                                        "renterId" to senderId,
-                                        "ownerId" to ownerId,
-                                        "ownerName" to ownerName,
-                                        "propertyTitle" to propertyTitle,
-                                        "propertyPrice" to propertyPrice,
-                                        "propertyImage" to propertyImage,
-                                        "renterName" to signedInUser.fullName,
-                                        "lastMessage" to userMessage,
-                                        "timestamp" to now
-                                    )
-                                    chatDocRef.set(chatMeta, com.google.firebase.firestore.SetOptions.merge())
-                                }
-
-                                writeChatMetaTask
-                                    .addOnSuccessListener {
-                                        chatExists = true
-                                        chatDocRef.collection("messages")
-                                            .add(msgData)
-                                            .addOnFailureListener {
-                                                android.widget.Toast.makeText(context, "Could not send message. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
-                                            }
+                                chatViewModel.sendMessage(
+                                    chatId = chatId,
+                                    ownerId = ownerId,
+                                    ownerName = ownerName,
+                                    propertyTitle = propertyTitle,
+                                    propertyPrice = propertyPrice,
+                                    propertyImage = propertyImage,
+                                    text = messageText
+                                ) { result ->
+                                    if (result.isSuccess) {
+                                        messageText = ""
                                     }
-                                    .addOnFailureListener {
-                                        android.widget.Toast.makeText(context, "Could not send message. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
+                                }
                             }
                         },
                         modifier = Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
@@ -428,80 +338,46 @@ fun ChatListScreen(
                     }
                     isLoading = false
                 }
-            
             onDispose {
                 subscription.remove()
             }
         }
     }
 
-    var showSearch by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    if (showSearch) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text("Search messages...") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        Text(
-                            "Messages",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
+            CenterAlignedTopAppBar(
+                title = { Text("Conversations", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                actions = {
-                    IconButton(onClick = {
-                        showSearch = !showSearch
-                        if (!showSearch) searchQuery = ""
-                    }) {
-                        Icon(
-                            if (showSearch) Icons.Rounded.Close else Icons.Rounded.Search,
-                            contentDescription = if (showSearch) "Close search" else "Search",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                }
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (currentUser == null) {
-                // If in guest mode, show the lock screen
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(64.dp)
-                    )
-                    Spacer(Modifier.height(16.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        modifier = Modifier.size(96.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(24.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(24.dp))
                     Text(
                         "Sign In Required",
                         style = MaterialTheme.typography.titleLarge,
@@ -550,23 +426,12 @@ fun ChatListScreen(
                     )
                 }
             } else {
-                val visibleConversations = remember(conversations.toList(), searchQuery) {
-                    val q = searchQuery.trim().lowercase()
-                    if (q.isBlank()) conversations
-                    else conversations.filter { chat ->
-                        val ownerName = (chat["ownerName"] as? String).orEmpty().lowercase()
-                        val renterName = (chat["renterName"] as? String).orEmpty().lowercase()
-                        val title = (chat["propertyTitle"] as? String).orEmpty().lowercase()
-                        val last = (chat["lastMessage"] as? String).orEmpty().lowercase()
-                        ownerName.contains(q) || renterName.contains(q) || title.contains(q) || last.contains(q)
-                    }
-                }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(visibleConversations) { chat ->
+                    items(conversations) { chat ->
                         val ownerId = chat["ownerId"] as? String ?: ""
                         val renterId = chat["renterId"] as? String ?: ""
                         val ownerName = chat["ownerName"] as? String ?: "Owner"
@@ -603,7 +468,6 @@ fun ChatListScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // ── Person avatar — first initial of contact name ──
                                 Surface(
                                     shape = CircleShape,
                                     modifier = Modifier.size(52.dp),
@@ -629,7 +493,6 @@ fun ChatListScreen(
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onBackground
                                     )
-                                    // ── Property label — clearly marked as the property ──
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(top = 2.dp)
@@ -659,34 +522,23 @@ fun ChatListScreen(
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                     )
                                 }
-                                // ── Right side: property thumbnail + timestamp ──
-                                Column(
-                                    horizontalAlignment = Alignment.End,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
+                                Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = timeStr,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Spacer(Modifier.height(6.dp))
-                                    if (propertyImage.isNotEmpty()) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            modifier = Modifier.size(width = 44.dp, height = 36.dp)
-                                        ) {
-                                            AsyncImage(
-                                                model = propertyImage,
-                                                contentDescription = "Property",
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        }
-                                    } else {
+                                    Spacer(Modifier.height(8.dp))
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
                                         Icon(
                                             Icons.Rounded.ChevronRight,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(20.dp)
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(6.dp)
                                         )
                                     }
                                 }

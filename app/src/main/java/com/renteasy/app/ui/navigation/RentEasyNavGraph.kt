@@ -208,7 +208,14 @@ fun RentEasyNavGraph(
         }
 
         // --- Shared Flow ---
-        composable(Screen.Bookings.route) {
+        composable(
+            route = Screen.Bookings.route,
+            deepLinks = listOf(
+                androidx.navigation.navDeepLink {
+                    uriPattern = "renteasy://booking"
+                }
+            )
+        ) {
             val user by authViewModel.currentUser.collectAsState()
             if (user?.isOwner == true) {
                 OwnerDashboardScreen(
@@ -301,7 +308,7 @@ fun RentEasyNavGraph(
             deepLinks = listOf(
                 androidx.navigation.navDeepLink { uriPattern = "https://renteasy.app/p/{propertyId}" },
                 androidx.navigation.navDeepLink { uriPattern = "renteasy://property/{propertyId}" }
-            )
+            ),
         ) { backStackEntry ->
             val propertyId = backStackEntry.arguments?.getString("propertyId") ?: ""
             PropertyDetailScreen(
@@ -358,7 +365,8 @@ fun RentEasyNavGraph(
                     defaultValue = ""
                     nullable = true
                 }
-            )
+            ),
+            deepLinks = listOf(androidx.navigation.navDeepLink { uriPattern = "renteasy://chat/{ownerId}" })
         ) { backStackEntry ->
             val ownerId = backStackEntry.arguments?.getString("ownerId") ?: ""
             val ownerName = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("ownerName") ?: "Support", "UTF-8")
@@ -427,7 +435,7 @@ fun RentEasyNavGraph(
                 androidx.navigation.navDeepLink {
                     uriPattern = "renteasy://payment/return?tx_ref={tx_ref}"
                 }
-            )
+            ),
         ) { backStackEntry ->
             val txRef = backStackEntry.arguments?.getString("tx_ref")
             CheckoutScreen(
@@ -470,3 +478,8 @@ fun RentEasyNavGraph(
         }
     }
 }
+
+
+
+
+

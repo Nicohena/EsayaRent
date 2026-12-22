@@ -25,6 +25,7 @@ class RentEasyApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         configureOsmDroid()
+        createNotificationChannels()
     }
 
     /**
@@ -42,6 +43,19 @@ class RentEasyApp : Application(), ImageLoaderFactory {
         }
     }
 
+
+    private fun createNotificationChannels() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            val channels = listOf(
+                android.app.NotificationChannel("chat", "Chat Messages", android.app.NotificationManager.IMPORTANCE_HIGH),
+                android.app.NotificationChannel("bookings", "Bookings & Payments", android.app.NotificationManager.IMPORTANCE_HIGH),
+                android.app.NotificationChannel("verification", "Identity Verification", android.app.NotificationManager.IMPORTANCE_HIGH),
+                android.app.NotificationChannel("price_alerts", "Price Alerts", android.app.NotificationManager.IMPORTANCE_HIGH)
+            )
+            manager.createNotificationChannels(channels)
+        }
+    }
     /**
      * Global Coil ImageLoader used by every AsyncImage in the app.
      *
@@ -76,3 +90,5 @@ class RentEasyApp : Application(), ImageLoaderFactory {
             .build()
     }
 }
+
+
