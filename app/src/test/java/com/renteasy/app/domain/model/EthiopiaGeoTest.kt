@@ -100,6 +100,6 @@ class EthiopiaGeoTest {
 
     @Test
     fun `unknown district without stored coordinates stays off the map`() {
-        assertNull(EthiopiaGeo.resolve(null, null, "Kirkos"))
+        assertNull(EthiopiaGeo.resolve(null, null, "UnknownPlace"))
     }
 }
