@@ -62,7 +62,10 @@ export async function handleAdminProperties(
     requireAdmin(auth);
     const statusFilter = parseListStatus(request, PROPERTY_STATUS_FILTERS, "PENDING_REVIEW");
     const firestore = createFirestoreClient(env);
-    const isGroupFilter = statusFilter === "ACTIVE" || statusFilter === "BOOKED";
+    const isGroupFilter =
+      statusFilter === "ACTIVE" ||
+      statusFilter === "BOOKED" ||
+      statusFilter === "PENDING_REVIEW";
     const rawRows = await firestore.queryCollection("properties", {
       whereEquals: statusFilter && !isGroupFilter ? { field: "status", value: statusFilter } : undefined,
       limit: ADMIN_LIST_LIMIT,
@@ -70,6 +73,7 @@ export async function handleAdminProperties(
     const rows = isGroupFilter
       ? rawRows.filter(({ data }) => {
           const st = stringField(data, "status").toUpperCase();
+          if (statusFilter === "PENDING_REVIEW") return st === "PENDING_REVIEW" || st === "PENDING";
           return statusFilter === "ACTIVE" ? ACTIVE_STATUSES.has(st) : BOOKED_STATUSES.has(st);
         })
       : rawRows;
