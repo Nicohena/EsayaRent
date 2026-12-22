@@ -1,17 +1,24 @@
 package com.renteasy.app.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 /**
  * Shared image composable backed by Coil.
  *
  * Standard HTTPS URLs (including Supabase Storage public URLs) load and cache normally.
- * Legacy `data:image/...;base64,...` strings already stored in Firestore are handled
- * asynchronously off the main thread by [com.renteasy.app.data.image.Base64Fetcher],
- * registered on the global Coil [coil.ImageLoader] in [com.renteasy.app.RentEasyApp].
+ * If no image URL is provided, renders a clean local Material house icon placeholder container.
  */
 @Composable
 fun RentEasyImage(
@@ -20,13 +27,25 @@ fun RentEasyImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
-    AsyncImage(
-        model = model?.takeIf { it.isNotBlank() } ?: FALLBACK_IMAGE_URL,
-        contentDescription = contentDescription,
-        contentScale = contentScale,
-        modifier = modifier
-    )
+    val cleanUrl = model?.trim()?.takeIf { it.isNotBlank() }
+    if (cleanUrl == null) {
+        Box(
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Home,
+                contentDescription = contentDescription ?: "Property placeholder",
+                modifier = Modifier.size(36.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+        }
+    } else {
+        AsyncImage(
+            model = cleanUrl,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier
+        )
+    }
 }
-
-private const val FALLBACK_IMAGE_URL =
-    "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&q=80&w=800"

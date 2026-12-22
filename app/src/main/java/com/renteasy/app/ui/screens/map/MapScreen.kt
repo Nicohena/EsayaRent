@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
 import com.renteasy.app.domain.model.AddisAbabaGeo
 import com.renteasy.app.domain.model.GeoCoordinate
 import com.renteasy.app.ui.theme.VerifiedGreen
@@ -297,10 +296,9 @@ private fun SelectedPropertyCard(
                     .size(96.dp)
                     .clip(RoundedCornerShape(16.dp))
             ) {
-                AsyncImage(
-                    model = property.images.firstOrNull()
-                        ?: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&q=80&w=300",
-                    contentDescription = null,
+                com.renteasy.app.ui.components.RentEasyImage(
+                    model = property.images.firstOrNull(),
+                    contentDescription = property.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

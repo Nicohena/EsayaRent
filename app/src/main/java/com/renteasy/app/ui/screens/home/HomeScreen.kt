@@ -292,8 +292,7 @@ fun DiscoveryCard(property: Property, onClick: () -> Unit) {
                     )
             )
             com.renteasy.app.ui.components.RentEasyImage(
-                model = property.images.firstOrNull()
-                    ?: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&q=80&w=800",
+                model = property.images.firstOrNull(),
                 contentDescription = property.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

@@ -68,10 +68,6 @@ class RentEasyApp : Application(), ImageLoaderFactory {
                     .maxSizeBytes(50L * 1024 * 1024) // 50 MB on-device cache
                     .build()
             }
-            .components {
-                add(com.renteasy.app.data.image.Base64Fetcher.UriFactory())
-                add(com.renteasy.app.data.image.Base64Fetcher.Factory())
-            }
             .respectCacheHeaders(false) // ignore server no-cache headers
             .build()
     }

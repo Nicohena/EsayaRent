@@ -11,9 +11,6 @@ object MediaUrls {
         value.startsWith("https://", ignoreCase = true) ||
             value.startsWith("http://", ignoreCase = true)
 
-    fun isLegacyBase64(value: String): Boolean =
-        value.startsWith("data:image/", ignoreCase = true)
-
     fun isLocalUri(value: String): Boolean =
         value.startsWith("content://", ignoreCase = true) ||
             value.startsWith("file://", ignoreCase = true) ||

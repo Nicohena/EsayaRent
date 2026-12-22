@@ -46,6 +46,7 @@ service cloud.firestore {
       allow read: if isSelf(uid) || isAdmin();
       allow create: if isSelf(uid)
         && (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false)
+        && (!('isOwner' in request.resource.data) || request.resource.data.isOwner == false)
         && (!('verificationLevel' in request.resource.data) || request.resource.data.verificationLevel == 'BASIC')
         && (!('membershipStatus' in request.resource.data)
              || request.resource.data.membershipStatus in ['PENDING', 'NOT_REQUIRED'])

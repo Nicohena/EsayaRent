@@ -141,10 +141,11 @@ class FirebaseAuthRepository @Inject constructor(
                 "fullName" to cleanName,
                 "email" to cleanEmail,
                 "phone" to cleanPhone,
-                "isOwner" to isOwner,
+                "accountType" to if (isOwner) "OWNER" else "RENTER",
+                "isOwner" to false,
                 "verificationLevel" to "BASIC",
                 "joinedAt" to System.currentTimeMillis(),
-                "membershipStatus" to if (isOwner) "NOT_REQUIRED" else "PENDING",
+                "membershipStatus" to "PENDING",
                 "membershipExpiresAt" to 0L
             )
 

@@ -162,7 +162,7 @@ async function requireOwnedProperty(
   firestore: ReturnType<typeof createFirestoreClient>,
   propertyId: string,
   auth: AuthContext,
-): Promise<void> {
+): Promise<FirestoreDocument> {
   const property = await firestore.getDocument(`properties/${propertyId}`);
   if (!property) {
     throw new NotFoundError("Property not found.");
@@ -170,6 +170,7 @@ async function requireOwnedProperty(
   if (property.ownerId !== auth.uid) {
     throw new ForbiddenError("You do not own this property.");
   }
+  return property;
 }
 
 function verifyUploadedObject(
@@ -242,14 +243,13 @@ export async function handleMediaFinalize(
     let publicUrl: string;
 
     if (propertyId) {
-      await requireOwnedProperty(firestore, propertyId, auth);
+      const property = await requireOwnedProperty(firestore, propertyId, auth);
       assertPropertyPhotoKey(objectKey, propertyId);
       if (!(await verifyUploadedObject(storage, buckets.public, objectKey))) {
         throw new ValidationError("The uploaded photo was not found. Please retry.");
       }
       publicUrl = storage.getPublicUrl(buckets.public, objectKey);
-      const property = await firestore.getDocument(`properties/${propertyId}`);
-      const images = Array.isArray(property?.images)
+      const images = Array.isArray(property.images)
         ? property.images.filter((item): item is string => typeof item === "string")
         : [];
       if (!images.includes(publicUrl)) images.push(publicUrl);
@@ -342,11 +342,14 @@ export async function handleVerificationFinalize(
       "submittedAt",
       `documents.${slot}`,
     ]);
-    await firestore.patchDocument(
-      `users/${uid}`,
-      { verificationLevel: "PENDING_REVIEW" },
-      ["verificationLevel"],
-    );
+    const currentLevel = typeof user?.verificationLevel === "string" ? user.verificationLevel.toUpperCase() : "";
+    if (currentLevel === "BASIC" || currentLevel === "REJECTED" || !currentLevel) {
+      await firestore.patchDocument(
+        `users/${uid}`,
+        { verificationLevel: "PENDING_REVIEW" },
+        ["verificationLevel"],
+      );
+    }
 
     const data: VerificationFinalizeData = { objectKey, status: "PENDING_REVIEW" };
     return jsonResponse(successEnvelope(data));

@@ -16,7 +16,7 @@ import {
 } from "./errors";
 import { createFirestoreClient } from "./firebase";
 import { verifyAndApplyListingPayment } from "./listingPayments";
-import { verifyAndApplyMembershipPayment } from "./membership";
+import { membershipAccessStatus, verifyAndApplyMembershipPayment } from "./membership";
 import type { AuthContext, Env, FirestoreDocument } from "./types";
 
 
@@ -206,15 +206,30 @@ export async function handlePaymentIntent(
     const endMs = parseUtcDate(requireString(body.endDate, "endDate"), "endDate");
     const uid = safeUid(auth.uid);
 
+    const todayMs = new Date().setHours(0, 0, 0, 0);
+    if (startMs < todayMs) {
+      throw new ValidationError("Booking start date cannot be in the past.");
+    }
+    if (endMs <= startMs) {
+      throw new ValidationError("Booking end date must be after start date.");
+    }
+
     const firestore = createFirestoreClient(env);
+
+    const renter = await firestore.getDocument(`users/${uid}`);
+    const isVerifiedOwner = renter?.isOwner === true;
+    if (!isVerifiedOwner && membershipAccessStatus(renter ?? {}) === "INACTIVE") {
+      throw new ForbiddenError("An active renter membership is required to book properties.");
+    }
+
     const property = await firestore.getDocument(`properties/${propertyId}`);
     if (!property) {
       throw new NotFoundError("Property not found.");
     }
 
     const propertyStatus = typeof property.status === "string" ? property.status.toUpperCase() : "";
-    if (BLOCKED_PROPERTY_STATUSES.has(propertyStatus)) {
-      throw new ValidationError("This property is not available for booking.");
+    if (propertyStatus !== "APPROVED" && propertyStatus !== "AVAILABLE") {
+      throw new ValidationError("This property is not currently approved or available for booking.");
     }
     const ownerId = typeof property.ownerId === "string" ? property.ownerId : "";
     if (ownerId === uid) {
@@ -449,28 +464,19 @@ async function verifyChapaWebhookSignature(
   rawBody: string,
   env: Env,
 ): Promise<boolean> {
-  const payloadSignature = request.headers.get("x-chapa-signature");
-  const secretSignature = request.headers.get("chapa-signature");
+  const payloadSignature =
+    request.headers.get("x-chapa-signature") || request.headers.get("chapa-signature");
   const webhookSecret =
     typeof env.CHAPA_WEBHOOK_SECRET === "string" ? env.CHAPA_WEBHOOK_SECRET.trim() : "";
   const secretKey = typeof env.CHAPA_SECRET_KEY === "string" ? env.CHAPA_SECRET_KEY.trim() : "";
 
-  if (webhookSecret && payloadSignature) {
-    const expected = await hmacSha256Hex(webhookSecret, rawBody);
-    if (timingSafeEqualHex(payloadSignature, expected)) return true;
-  }
+  if (!payloadSignature) return false;
 
-  if (secretSignature) {
-    if (webhookSecret) {
-      const expected = await hmacSha256Hex(webhookSecret, webhookSecret);
-      if (timingSafeEqualHex(secretSignature, expected)) return true;
-    }
-    if (secretKey) {
-      const expected = await hmacSha256Hex(secretKey, secretKey);
-      if (timingSafeEqualHex(secretSignature, expected)) return true;
-    }
-  }
-  return false;
+  const keyToUse = webhookSecret || secretKey;
+  if (!keyToUse) return false;
+
+  const expected = await hmacSha256Hex(keyToUse, rawBody);
+  return timingSafeEqualHex(payloadSignature, expected);
 }
 
 function webhookStringField(
