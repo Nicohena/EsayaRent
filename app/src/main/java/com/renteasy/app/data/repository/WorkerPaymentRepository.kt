@@ -40,7 +40,8 @@ class WorkerPaymentRepository @Inject constructor(
     override suspend fun createIntent(
         propertyId: String,
         startDate: Long,
-        endDate: Long
+        endDate: Long,
+        bookingId: String?
     ): PaymentResult<PaymentIntent> {
         if (propertyId.isBlank()) {
             return PaymentResult.Failure("INVALID_REQUEST", "A property is required to start checkout.")
@@ -58,7 +59,8 @@ class WorkerPaymentRepository @Inject constructor(
                     request = PaymentIntentRequest(
                         propertyId = propertyId,
                         startDate = formatPaymentDate(startDate),
-                        endDate = formatPaymentDate(endDate)
+                        endDate = formatPaymentDate(endDate),
+                        bookingId = bookingId
                     )
                 )
             },

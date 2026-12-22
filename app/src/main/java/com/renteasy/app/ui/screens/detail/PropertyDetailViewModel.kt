@@ -158,14 +158,16 @@ class PropertyDetailViewModel @Inject constructor(
         viewModelScope.launch { favoritesManager.toggleFavorite(id) }
     }
 
-    /** Sends a free viewing/booking request for renters (no Chapa payment). */
+    /** Sends a free viewing/booking request for renters (pay later after owner accepts). */
     fun sendFreeBookingRequest(
+        days: Int = 1,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         val id = _propertyId.value ?: return
+        val safeDays = days.coerceIn(1, 365)
         viewModelScope.launch {
-            listingPaymentRepository.sendFreeBookingRequest(id)
+            listingPaymentRepository.sendFreeBookingRequest(id, days = safeDays)
                 .onSuccess { onSuccess() }
                 .onFailure { onError(it.message ?: "Could not send booking request.") }
         }

@@ -257,6 +257,9 @@ fun RentEasyNavGraph(
                     },
                     onContactOwner = { ownerId, ownerName, title, price, image ->
                         navController.navigate(Screen.Chat.createRoute(ownerId, ownerName, title, price, image))
+                    },
+                    onPayBooking = { propId, days, bId ->
+                        navController.navigate(Screen.Checkout.createRoute(propId, days = days, bookingId = bId))
                     }
                 )
             }
@@ -339,8 +342,8 @@ fun RentEasyNavGraph(
                         launchSingleTop = true
                     }
                 },
-                onPayAndBook = {
-                    navController.navigate(Screen.Checkout.createRoute(propertyId))
+                onPayAndBook = { days ->
+                    navController.navigate(Screen.Checkout.createRoute(propertyId, days = days))
                 },
                 onMessageClick = { ownerId, ownerName, title, price, image ->
                     navController.navigate(Screen.Chat.createRoute(ownerId, ownerName, title, price, image))
@@ -433,11 +436,26 @@ fun RentEasyNavGraph(
 
         composable(
             route = Screen.Checkout.route,
-            arguments = listOf(navArgument("propertyId") { type = NavType.StringType })
+            arguments = listOf(
+                navArgument("propertyId") { type = NavType.StringType },
+                navArgument("days") {
+                    type = NavType.IntType
+                    defaultValue = 1
+                },
+                navArgument("bookingId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
         ) { backStackEntry ->
             val propertyId = backStackEntry.arguments?.getString("propertyId") ?: ""
+            val days = backStackEntry.arguments?.getInt("days") ?: 1
+            val bookingId = backStackEntry.arguments?.getString("bookingId")
             CheckoutScreen(
                 propertyId = propertyId,
+                initialDays = days,
+                bookingId = bookingId,
                 onBack = { navController.popBackStack() },
                 onViewBookings = {
                     navController.navigate(Screen.Bookings.route) {

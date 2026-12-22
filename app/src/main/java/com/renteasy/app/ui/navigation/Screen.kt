@@ -47,8 +47,11 @@ sealed class Screen(val route: String) {
     object Messages : Screen("messages")
     object Membership : Screen("membership")
     
-    object Checkout : Screen("checkout/{propertyId}") {
-        fun createRoute(propertyId: String) = "checkout/$propertyId"
+    object Checkout : Screen("checkout/{propertyId}?days={days}&bookingId={bookingId}") {
+        fun createRoute(propertyId: String, days: Int = 1, bookingId: String? = null): String {
+            val base = "checkout/$propertyId?days=${days.coerceIn(1, 365)}"
+            return if (!bookingId.isNullOrBlank()) "$base&bookingId=$bookingId" else base
+        }
     }
 
     /** Chapa redirects here after hosted checkout: `renteasy://payment/return?tx_ref=...`. */
