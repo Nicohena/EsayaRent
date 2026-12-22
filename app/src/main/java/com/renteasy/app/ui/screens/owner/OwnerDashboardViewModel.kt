@@ -49,12 +49,14 @@ class OwnerDashboardViewModel @Inject constructor(
 
     val totalEarnings: StateFlow<Int> = ownerBookings
         .map { bookings ->
-            val gross = bookings.filter {
+            bookings.filter {
                 (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED) &&
                     it.paymentStatus == com.renteasy.app.domain.model.PaymentStatus.SUCCESS
-            }.sumOf { it.totalPrice }
-            // Deduct 3% RentEasy system cut — owner receives 97%
-            (gross * 0.97).toInt()
+            }.sumOf { booking ->
+                // 100% of stay price belongs to owner; 3% service fee goes to admin.
+                if (booking.stayAmount > 0) booking.stayAmount
+                else kotlin.math.round(booking.totalPrice / 1.03).toInt()
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 

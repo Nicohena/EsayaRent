@@ -469,11 +469,13 @@ class CheckoutViewModelTest {
     }
 
     @Test
-    fun `checkout total scales with selected rental months`() {
+    fun `checkout total scales with selected rental days and 3 percent service fee`() {
         val start = startOfTodayUtc(1_700_000_000_000L)
-        val thirtyDays = 30L * 24L * 60L * 60L * 1000L
-        assertEquals(15000, estimateCheckoutTotal(15000, start, start + thirtyDays))
-        assertEquals(30000, estimateCheckoutTotal(15000, start, start + 2 * thirtyDays))
+        val oneDay = 24L * 60L * 60L * 1000L
+        // 1 day * 2000 = 2000 + ceil(60) = 2060
+        assertEquals(2060, estimateCheckoutTotal(2000, start, start + oneDay))
+        // 5 days * 2000 = 10000 + ceil(300) = 10300
+        assertEquals(10300, estimateCheckoutTotal(2000, start, start + 5 * oneDay))
     }
 
     private fun intent(
@@ -527,7 +529,8 @@ class CheckoutViewModelTest {
         override suspend fun createIntent(
             propertyId: String,
             startDate: Long,
-            endDate: Long
+            endDate: Long,
+            bookingId: String?
         ): PaymentResult<PaymentIntent> {
             createCalls += CreateCall(propertyId, startDate, endDate)
             return intentResponses.removeFirstOrNull()

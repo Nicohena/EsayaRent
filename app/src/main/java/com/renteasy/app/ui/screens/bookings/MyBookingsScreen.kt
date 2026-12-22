@@ -35,6 +35,7 @@ import java.util.Locale
 fun MyBookingsScreen(
     onSignInRequired: () -> Unit = {},
     onContactOwner: (String, String, String, String, String) -> Unit,
+    onPayBooking: (propertyId: String, days: Int, bookingId: String) -> Unit = { _, _, _ -> },
     viewModel: MyBookingsViewModel = hiltViewModel()
 ) {
     val currentUser by viewModel.currentUser.collectAsState(initial = null)
@@ -216,7 +217,10 @@ fun MyBookingsScreen(
                             isReviewed = booking.id in reviewedBookingIds,
                             onCancelClick = { viewModel.cancelBooking(booking.id) },
                             onReviewClick = { viewModel.openReviewDialog(booking) },
-                            onContactOwner = onContactOwner
+                            onContactOwner = onContactOwner,
+                            onPayClick = {
+                                onPayBooking(booking.propertyId, booking.numberOfDays.coerceAtLeast(1), booking.id)
+                            }
                         )
                         Spacer(Modifier.height(16.dp))
                     }
@@ -248,7 +252,8 @@ fun BookingCard(
     isReviewed: Boolean,
     onCancelClick: () -> Unit,
     onReviewClick: () -> Unit,
-    onContactOwner: (String, String, String, String, String) -> Unit
+    onContactOwner: (String, String, String, String, String) -> Unit,
+    onPayClick: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val dateFormatter = remember { SimpleDateFormat("MMM dd", Locale.getDefault()) }
@@ -451,6 +456,23 @@ fun BookingCard(
                                 )
                             }
                         }
+                    }
+                }
+                if (booking.status == BookingStatus.CONFIRMED &&
+                    booking.paymentStatus != com.renteasy.app.domain.model.PaymentStatus.SUCCESS
+                ) {
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = onPayClick,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = if (booking.totalPrice > 0) "Pay Now (${"%,d".format(booking.totalPrice)} ETB)" else "Pay Now",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             } else if (booking.status == BookingStatus.COMPLETED) {

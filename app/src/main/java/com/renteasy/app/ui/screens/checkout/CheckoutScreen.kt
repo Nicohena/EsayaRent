@@ -89,14 +89,16 @@ fun CheckoutScreen(
     onBack: () -> Unit,
     onViewBookings: () -> Unit = {},
     resumeTxRef: String? = null,
+    initialDays: Int? = null,
+    bookingId: String? = null,
     viewModel: CheckoutViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    LaunchedEffect(propertyId, resumeTxRef) {
-        viewModel.onScreenStarted(propertyId, resumeTxRef)
+    LaunchedEffect(propertyId, resumeTxRef, initialDays, bookingId) {
+        viewModel.onScreenStarted(propertyId, resumeTxRef, initialDays, bookingId)
     }
 
     // Opens the Worker-issued Chapa checkout URL in Chrome Custom Tabs.
@@ -311,7 +313,10 @@ private fun CheckoutPropertyContent(
 
             item {
                 CostBreakdownSection(
-                    monthlyRent = property.pricePerMonth,
+                    dailyPrice = property.pricePerMonth,
+                    days = uiState.days,
+                    stayAmount = uiState.stayAmount,
+                    serviceFee = uiState.serviceFee,
                     totalAmount = uiState.totalAmount
                 )
             }
@@ -882,7 +887,13 @@ private fun DateField(
 }
 
 @Composable
-fun CostBreakdownSection(monthlyRent: Int, totalAmount: Int) {
+fun CostBreakdownSection(
+    dailyPrice: Int,
+    days: Int,
+    stayAmount: Int,
+    serviceFee: Int,
+    totalAmount: Int
+) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp),
@@ -890,8 +901,9 @@ fun CostBreakdownSection(monthlyRent: Int, totalAmount: Int) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            CostRow("Rent per Month", "$monthlyRent ETB")
-            CostRow("Estimated total", "$totalAmount ETB")
+            CostRow("Price per Day", "$dailyPrice ETB")
+            CostRow("Stay ($days ${if (days == 1) "day" else "days"})", "$stayAmount ETB")
+            CostRow("Service Fee (3%)", "$serviceFee ETB")
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.padding(vertical = 12.dp)

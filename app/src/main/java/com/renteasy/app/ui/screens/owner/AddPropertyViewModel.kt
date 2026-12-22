@@ -155,7 +155,7 @@ class AddPropertyViewModel @Inject constructor(
             val parsedPrice = state.price.toIntOrNull() ?: 0
             if (parsedPrice <= 0) {
                 _uiState.value = state.copy(
-                    error = "Enter a valid monthly listing price before submitting."
+                    error = "Enter a valid price per day before submitting."
                 )
                 return@launch
             }
@@ -175,8 +175,8 @@ class AddPropertyViewModel @Inject constructor(
                 district = state.district,
                 pricePerMonth = parsedPrice,
                 isVerified = false,
-                status = PropertyStatus.DRAFT,
-                listingPaymentStatus = "UNPAID",
+                status = PropertyStatus.PENDING_REVIEW,
+                listingPaymentStatus = "FREE",
                 listingFeePaidTotal = 0,
                 images = state.images,
                 category = state.category,

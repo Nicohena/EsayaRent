@@ -57,12 +57,16 @@ internal fun startOfTodayUtc(now: Long = System.currentTimeMillis()): Long {
     return calendar.timeInMillis
 }
 
-internal fun estimateCheckoutTotal(monthlyRent: Int, startDate: Long, endDate: Long): Int {
-    if (monthlyRent <= 0) return 0
-    if (endDate <= startDate) return monthlyRent
-    val days = ((endDate - startDate + DAY_MS - 1) / DAY_MS).coerceAtLeast(1L)
-    val months = ((days + 29) / 30).coerceAtLeast(1L)
-    return (monthlyRent.toLong() * months).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+internal fun estimateCheckoutTotal(dailyPrice: Int, startDate: Long, endDate: Long): Int {
+    if (dailyPrice <= 0) return 0
+    val days = if (endDate <= startDate) {
+        1L
+    } else {
+        ((endDate - startDate + DAY_MS - 1) / DAY_MS).coerceAtLeast(1L)
+    }
+    val stayAmount = dailyPrice.toLong() * days
+    val serviceFee = kotlin.math.ceil(stayAmount * 0.03).toLong()
+    return (stayAmount + serviceFee).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 }
 
 /** UI label for every [PaymentStatus] returned by the Worker. */
@@ -93,7 +97,11 @@ data class CheckoutUiState(
     val property: Property? = null,
     val user: User? = null,
     val startDate: Long = startOfTodayUtc(),
-    val endDate: Long = startOfTodayUtc() + 30L * DAY_MS,
+    val endDate: Long = startOfTodayUtc() + DAY_MS,
+    val days: Int = 1,
+    val stayAmount: Int = 0,
+    val serviceFee: Int = 0,
+    val existingBookingId: String? = null,
     val totalAmount: Int = 0,
     val email: String = "",
     val fullName: String = "",
@@ -154,7 +162,31 @@ class CheckoutViewModel @Inject constructor(
      * Entry point for both normal checkout and the `renteasy://payment/return?tx_ref=...` route.
      * A deep-link `tx_ref` is only a hint: the Worker still decides the status.
      */
-    fun onScreenStarted(propertyId: String?, resumeTxRef: String? = null) {
+    fun onScreenStarted(
+        propertyId: String?,
+        resumeTxRef: String? = null,
+        initialDays: Int? = null,
+        bookingId: String? = null
+    ) {
+        val safeDays = initialDays?.coerceIn(1, 365)
+        if (safeDays != null || !bookingId.isNullOrBlank()) {
+            _uiState.update { state ->
+                val d = safeDays ?: state.days
+                val start = state.startDate
+                val end = start + d.toLong() * DAY_MS
+                val dailyPrice = state.property?.pricePerMonth ?: 0
+                val stay = dailyPrice * d
+                val fee = kotlin.math.ceil(stay * 0.03).toInt()
+                state.copy(
+                    days = d,
+                    endDate = end,
+                    stayAmount = stay,
+                    serviceFee = fee,
+                    totalAmount = if (dailyPrice > 0) stay + fee else state.totalAmount,
+                    existingBookingId = bookingId?.takeIf { it.isNotBlank() } ?: state.existingBookingId
+                )
+            }
+        }
         if (!propertyId.isNullOrBlank()) {
             loadProperty(propertyId)
         }
@@ -183,14 +215,21 @@ class CheckoutViewModel @Inject constructor(
                 .collect { (property, user) ->
                     if (property != null) {
                         _uiState.update { state ->
+                            val d = ((state.endDate - state.startDate + DAY_MS - 1) / DAY_MS)
+                                .coerceIn(1L, 365L).toInt()
+                            val stay = property.pricePerMonth * d
+                            val fee = kotlin.math.ceil(stay * 0.03).toInt()
                             val total = if (state.txRef != null && state.totalAmount > 0) {
                                 state.totalAmount
                             } else {
-                                estimateCheckoutTotal(property.pricePerMonth, state.startDate, state.endDate)
+                                stay + fee
                             }
                             state.copy(
                                 property = property,
                                 user = user,
+                                days = d,
+                                stayAmount = stay,
+                                serviceFee = fee,
                                 totalAmount = total,
                                 isLoading = false,
                                 email = user?.email ?: "",
@@ -209,8 +248,14 @@ class CheckoutViewModel @Inject constructor(
         val state = _uiState.value
         if (!state.canEditBooking) return
         _uiState.update {
+            val d = ((it.endDate - dateMillis + DAY_MS - 1) / DAY_MS).coerceIn(1L, 365L).toInt()
+            val stay = (it.property?.pricePerMonth ?: 0) * d
+            val fee = kotlin.math.ceil(stay * 0.03).toInt()
             it.copy(
                 startDate = dateMillis,
+                days = d,
+                stayAmount = stay,
+                serviceFee = fee,
                 totalAmount = estimateCheckoutTotal(
                     it.property?.pricePerMonth ?: 0,
                     dateMillis,
@@ -225,8 +270,14 @@ class CheckoutViewModel @Inject constructor(
         val state = _uiState.value
         if (!state.canEditBooking) return
         _uiState.update {
+            val d = ((dateMillis - it.startDate + DAY_MS - 1) / DAY_MS).coerceIn(1L, 365L).toInt()
+            val stay = (it.property?.pricePerMonth ?: 0) * d
+            val fee = kotlin.math.ceil(stay * 0.03).toInt()
             it.copy(
                 endDate = dateMillis,
+                days = d,
+                stayAmount = stay,
+                serviceFee = fee,
                 totalAmount = estimateCheckoutTotal(
                     it.property?.pricePerMonth ?: 0,
                     it.startDate,
@@ -275,7 +326,7 @@ class CheckoutViewModel @Inject constructor(
                 )
             }
 
-            when (val result = paymentRepository.createIntent(property.id, state.startDate, state.endDate)) {
+            when (val result = paymentRepository.createIntent(property.id, state.startDate, state.endDate, state.existingBookingId)) {
                 is PaymentResult.Success -> {
                     val intent = result.value
                     pendingPaymentStore.save(

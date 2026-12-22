@@ -392,7 +392,7 @@ private fun SelectedPropertyCard(
                         fontSize = 17.sp
                     )
                     Text(
-                        text = " ETB/mo",
+                        text = " ETB/day",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 9.sp,
                         modifier = Modifier.padding(bottom = 2.dp)

@@ -135,8 +135,8 @@ fun AddPropertyScreen(
                     RentInput(
                         value = uiState.price,
                         onValueChange = viewModel::updatePrice,
-                        label = "Price (ETB/mo)",
-                        placeholder = "5000",
+                        label = "Price (ETB/day)",
+                        placeholder = "2000",
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.weight(1f)
                     )
@@ -292,57 +292,18 @@ fun AddPropertyScreen(
                 }
             }
 
-            // --- Submit Button & One-Time 3% Fee Preview ---
+            // --- Submit Button ---
             item {
-                Spacer(Modifier.height(12.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            "One-time Listing Fee (3%)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (uiState.listingFeePreviewEtb > 0) {
-                                "${uiState.listingFeePreviewEtb} ETB (paid once via Chapa — not monthly)"
-                            } else {
-                                "Enter a monthly listing price above to calculate your fee."
-                            },
-                            fontSize = 12.sp,
-                            color = if (uiState.listingFeePreviewEtb > 0) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    }
-                }
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
-                        viewModel.submitProperty { propertyId ->
-                            viewModel.startListingPayment(
-                                propertyId = propertyId,
-                                onCheckoutReady = { _, checkoutUrl, _ ->
-                                    openCheckout(checkoutUrl)
-                                    onNavigateBack()
-                                },
-                                onError = { msg ->
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        msg,
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                    onNavigateBack()
-                                }
-                            )
+                        viewModel.submitProperty { _ ->
+                            android.widget.Toast.makeText(
+                                context,
+                                "Listing submitted for admin review!",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                            onNavigateBack()
                         }
                     },
                     modifier = Modifier
@@ -355,7 +316,7 @@ fun AddPropertyScreen(
                     if (uiState.isLoading) {
                         CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
                     } else {
-                        Text("Save Draft & Continue", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Submit for Review", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                 }
                 

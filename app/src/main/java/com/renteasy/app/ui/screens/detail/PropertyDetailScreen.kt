@@ -48,7 +48,7 @@ fun PropertyDetailScreen(
     propertyId: String,
     onBack: () -> Unit,
     onBookNow: () -> Unit,
-    onPayAndBook: () -> Unit = {},
+    onPayAndBook: (Int) -> Unit = {},
     onMessageClick: (String, String, String, String, String) -> Unit,
     onNavigateToVerification: () -> Unit,
     onNavigateToMembership: () -> Unit = {},
@@ -70,6 +70,8 @@ fun PropertyDetailScreen(
     var showSignInPrompt by remember { mutableStateOf(false) }
     var showVerificationDialog by remember { mutableStateOf(false) }
     var showPendingDialog by remember { mutableStateOf(false) }
+    var stayDaysText by remember { mutableStateOf("1") }
+    val stayDays = (stayDaysText.toIntOrNull() ?: 1).coerceIn(1, 365)
     val isFavourite by viewModel.isFavourite.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
     val ownerPhone by contactViewModel.ownerPhone.collectAsState()
@@ -225,7 +227,7 @@ fun PropertyDetailScreen(
                                 )
                             )
                             Text(
-                                text = "ETB/mo",
+                                text = "ETB/day",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = PriceBlue
                             )
@@ -235,6 +237,68 @@ fun PropertyDetailScreen(
 
                 // ── Specs row ─────────────────────────────────────────────────────
                 item {
+                    val stayAmount = p.pricePerMonth * stayDays
+                    val serviceFee = kotlin.math.ceil(stayAmount * 0.03).toInt()
+                    val totalWithFee = stayAmount + serviceFee
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                "Stay Duration & Estimate",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { stayDaysText = (stayDays - 1).coerceAtLeast(1).toString() },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                ) { Text("-", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                                OutlinedTextField(
+                                    value = stayDaysText,
+                                    onValueChange = { raw ->
+                                        val digits = raw.filter { it.isDigit() }
+                                        stayDaysText = if (digits.isEmpty()) "" else digits.take(3)
+                                    },
+                                    label = { Text("Days") },
+                                    singleLine = true,
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedButton(
+                                    onClick = { stayDaysText = (stayDays + 1).coerceAtMost(365).toString() },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                ) { Text("+", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("$stayDays ${if (stayDays == 1) "day" else "days"} × %,d ETB".format(p.pricePerMonth), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("%,d ETB".format(stayAmount), fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Service fee (3%)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("%,d ETB".format(serviceFee), fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground)
+                            }
+                            HorizontalDivider(color = DarkDivider)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Total", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                                Text("%,d ETB".format(totalWithFee), fontWeight = FontWeight.ExtraBold, color = PriceBlue)
+                            }
+                        }
+                    }
                     HorizontalDivider(color = DarkDivider, modifier = Modifier.padding(horizontal = 20.dp))
                     Row(
                         modifier = Modifier
@@ -471,6 +535,7 @@ fun PropertyDetailScreen(
                             onClick = {
                                 handleVerifiedAction {
                                     viewModel.sendFreeBookingRequest(
+                                        days = stayDays,
                                         onSuccess = {
                                             android.widget.Toast.makeText(
                                                 context,
@@ -501,7 +566,7 @@ fun PropertyDetailScreen(
                             )
                         }
                         Button(
-                            onClick = { handleVerifiedAction(onPayAndBook) },
+                            onClick = { handleVerifiedAction { onPayAndBook(stayDays) } },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(60.dp),

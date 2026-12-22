@@ -297,8 +297,7 @@ fun EditListingDialog(
     var description by remember { mutableStateOf(property.description) }
     var bedrooms by remember { mutableStateOf(property.bedrooms.toString()) }
     var bathrooms by remember { mutableStateOf(property.bathrooms.toString()) }
-    val isPaid = property.listingPaymentStatus.equals("PAID", ignoreCase = true)
-    val canSave = title.isNotBlank() && location.isNotBlank() && (isPaid || price.isNotBlank())
+    val canSave = title.isNotBlank() && location.isNotBlank() && price.isNotBlank()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -334,12 +333,8 @@ fun EditListingDialog(
                 )
                 OutlinedTextField(
                     value = price,
-                    onValueChange = { if (!isPaid) price = it.filter { c -> c.isDigit() } },
-                    enabled = !isPaid,
-                    label = { Text("Price per Month (ETB)") },
-                    supportingText = if (isPaid) {
-                        { Text("Use Adjust Price to change price on a paid listing.") }
-                    } else null,
+                    onValueChange = { price = it.filter { c -> c.isDigit() } },
+                    label = { Text("Price per Day (ETB)") },
                     leadingIcon = { Icon(Icons.Rounded.Payments, null) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -388,7 +383,7 @@ fun EditListingDialog(
                     val updated = property.copy(
                         title = title.trim(),
                         location = location.trim(),
-                        pricePerMonth = if (isPaid) property.pricePerMonth else (price.toIntOrNull() ?: property.pricePerMonth),
+                        pricePerMonth = price.toIntOrNull() ?: property.pricePerMonth,
                         description = description.trim(),
                         bedrooms = bedrooms.toIntOrNull() ?: property.bedrooms,
                         bathrooms = bathrooms.toIntOrNull() ?: property.bathrooms
@@ -492,7 +487,7 @@ fun ListingCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Payments, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("${property.pricePerMonth} ETB / Month", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${property.pricePerMonth} ETB / day", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -509,13 +504,9 @@ fun ListingCard(
             Spacer(Modifier.height(16.dp))
 
             // ─── Action Rows ──────────────────────────────────────────────
-            val isFeePaid = isPaymentDone ||
-                property.listingPaymentStatus.equals("PAID", ignoreCase = true)
             val canDelete = property.status == PropertyStatus.DRAFT ||
-                property.status == PropertyStatus.PENDING
-            val canAdjustPrice = property.status != PropertyStatus.CANCELLED &&
-                property.status != PropertyStatus.REJECTED &&
-                property.status != PropertyStatus.RENTED
+                property.status == PropertyStatus.PENDING ||
+                property.status == PropertyStatus.PENDING_REVIEW
             val canResubmit = property.status == PropertyStatus.CHANGES_REQUESTED
             val canCancel = property.status == PropertyStatus.PENDING_REVIEW ||
                 property.status == PropertyStatus.CHANGES_REQUESTED ||
@@ -538,18 +529,6 @@ fun ListingCard(
                     Text("Edit", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
 
-                // Listing fee is the only owner-side publish action; approval belongs to admin.
-                if (!isFeePaid &&
-                    property.status != PropertyStatus.CANCELLED &&
-                    property.status != PropertyStatus.REJECTED
-                ) {
-                    PayListingFeeButton(
-                        isBusy = isPaymentBusy,
-                        onClick = { onPay(property) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
                 // Delete Button (only for statuses allowed by Firestore rules)
                 if (canDelete) {
                     Surface(
@@ -566,22 +545,12 @@ fun ListingCard(
                 }
             }
 
-            if (canAdjustPrice || canResubmit || canCancel) {
+            if (canResubmit || canCancel) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (canAdjustPrice) {
-                        OutlinedButton(
-                            onClick = { onAdjustPrice(property) },
-                            enabled = !isPaymentBusy,
-                            modifier = Modifier.weight(1f).height(40.dp),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Adjust Price", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
                     if (canResubmit) {
                         Button(
                             onClick = { onResubmit(property) },
