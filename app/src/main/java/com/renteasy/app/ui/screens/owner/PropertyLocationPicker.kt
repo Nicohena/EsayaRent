@@ -461,6 +461,20 @@ private class CurrentLocationRequester {
         onError: (String) -> Unit
     ) {
         cancel()
+        val hasPermission =
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+        if (!hasPermission) {
+            onError("Location permission is required. Tap the map instead.")
+            return
+        }
+
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         if (manager == null) {
             onError("Location is unavailable on this device. Tap the map instead.")
