@@ -3,8 +3,13 @@ package com.renteasy.app.ui.screens.owner
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -26,7 +31,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
-import com.renteasy.app.domain.model.AddisAbabaGeo
+import com.renteasy.app.domain.model.EthiopiaGeo
 import com.renteasy.app.domain.model.GeoCoordinate
 import com.renteasy.app.domain.model.LocationPrecision
 import com.renteasy.app.ui.screens.map.BindOsmMapLifecycle
@@ -48,49 +53,79 @@ fun PropertyLocationPicker(
     latitude: Double?,
     longitude: Double?,
     district: String,
+    locationText: String = "",
     precision: String?,
     errorMessage: String?,
     onLocationSelected: (latitude: Double, longitude: Double, precision: String) -> Unit,
+    onPlaceResolved: (resolvedLocation: String?, resolvedDistrict: String?) -> Unit = { _, _ -> },
     onError: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val currentOnLocationSelected by rememberUpdatedState(onLocationSelected)
+    val currentOnPlaceResolved by rememberUpdatedState(onPlaceResolved)
     val currentOnError by rememberUpdatedState(onError)
     val currentDistrict by rememberUpdatedState(district)
+    val currentLocationText by rememberUpdatedState(locationText)
 
     var localError by remember { mutableStateOf<String?>(null) }
     var locating by remember { mutableStateOf(false) }
     val requester = remember { CurrentLocationRequester() }
 
     val initialCenter = remember {
-        if (latitude != null && longitude != null && AddisAbabaGeo.isWithinBounds(latitude, longitude)) {
+        if (latitude != null && longitude != null && EthiopiaGeo.isWithinBounds(latitude, longitude)) {
             GeoCoordinate(latitude, longitude)
         } else {
-            AddisAbabaGeo.districtCentroid(district) ?: AddisAbabaGeo.CENTER
+            EthiopiaGeo.districtCentroid(district)
+                ?: EthiopiaGeo.districtCentroid(locationText)
+                ?: EthiopiaGeo.CENTER
         }
     }
-    val mapView = rememberOsmMapView(initialCenter = initialCenter, initialZoom = 15f)
+    val mapView = rememberOsmMapView(initialCenter = initialCenter, initialZoom = 14f)
     val markerFolder = remember { FolderOverlay() }
 
     BindOsmMapLifecycle(mapView)
+
+    fun selectAndResolvePlace(lat: Double, lng: Double, selectedPrecision: String) {
+        localError = null
+        currentOnLocationSelected(lat, lng, selectedPrecision)
+        scope.launch {
+            val (resolvedLoc, resolvedDist) = reverseGeocodeEthiopia(context, lat, lng)
+            currentOnPlaceResolved(resolvedLoc, resolvedDist)
+        }
+    }
+
+    // Two-way sync: when the user types a place/district and hasn't placed an exact pin,
+    // geocode it within Ethiopia and move the map pin there.
+    LaunchedEffect(locationText, district, precision) {
+        if (precision == LocationPrecision.EXACT) return@LaunchedEffect
+        val query = district.trim().ifBlank { locationText.trim() }
+        if (query.length < 3) return@LaunchedEffect
+        if (EthiopiaGeo.districtCentroid(query) != null) return@LaunchedEffect
+        delay(500)
+        val geocoded = forwardGeocodeEthiopia(context, query)
+        if (geocoded != null && EthiopiaGeo.isWithinBounds(geocoded.latitude, geocoded.longitude)) {
+            localError = null
+            currentOnLocationSelected(
+                geocoded.latitude,
+                geocoded.longitude,
+                LocationPrecision.APPROXIMATE
+            )
+        }
+    }
 
     DisposableEffect(mapView, markerFolder) {
         mapView.overlays.add(markerFolder)
         val eventsOverlay = MapEventsOverlay(object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
                 val point = p ?: return false
-                if (!AddisAbabaGeo.isWithinBounds(point.latitude, point.longitude)) {
-                    localError = AddisAbabaGeo.OUT_OF_BOUNDS_MESSAGE
-                    currentOnError(AddisAbabaGeo.OUT_OF_BOUNDS_MESSAGE)
+                if (!EthiopiaGeo.isWithinBounds(point.latitude, point.longitude)) {
+                    localError = EthiopiaGeo.OUT_OF_BOUNDS_MESSAGE
+                    currentOnError(EthiopiaGeo.OUT_OF_BOUNDS_MESSAGE)
                     return true
                 }
-                localError = null
-                currentOnLocationSelected(
-                    point.latitude,
-                    point.longitude,
-                    LocationPrecision.EXACT
-                )
+                selectAndResolvePlace(point.latitude, point.longitude, LocationPrecision.EXACT)
                 return true
             }
 
@@ -135,7 +170,9 @@ fun PropertyLocationPicker(
                     handleDeviceLocation(
                         location = location,
                         hasFinePermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true,
-                        onLocationSelected = currentOnLocationSelected,
+                        onLocationSelected = { lat, lng, prec ->
+                            selectAndResolvePlace(lat, lng, prec)
+                        },
                         onError = { message ->
                             localError = message
                             currentOnError(message)
@@ -197,7 +234,9 @@ fun PropertyLocationPicker(
                                 handleDeviceLocation(
                                     location = location,
                                     hasFinePermission = hasFineLocationPermission(context),
-                                    onLocationSelected = currentOnLocationSelected,
+                                    onLocationSelected = { lat, lng, prec ->
+                                        selectAndResolvePlace(lat, lng, prec)
+                                    },
                                     onError = { message ->
                                         localError = message
                                         currentOnError(message)
@@ -242,21 +281,34 @@ fun PropertyLocationPicker(
 
             OutlinedButton(
                 onClick = {
-                    if (currentDistrict.isBlank()) {
-                        localError = "Enter a district first, then use its centre."
+                    val query = currentDistrict.trim().ifBlank { currentLocationText.trim() }
+                    if (query.isBlank()) {
+                        localError = "Enter a location or district first, then tap District centre."
                         currentOnError(localError!!)
                     } else {
-                        val centroid = AddisAbabaGeo.districtCentroid(currentDistrict)
-                        if (centroid == null) {
-                            localError = "No saved centre for \"$currentDistrict\". Tap the map to place a pin."
-                            currentOnError(localError!!)
-                        } else {
+                        val centroid = EthiopiaGeo.districtCentroid(query)
+                        if (centroid != null) {
                             localError = null
                             currentOnLocationSelected(
                                 centroid.latitude,
                                 centroid.longitude,
                                 LocationPrecision.APPROXIMATE
                             )
+                        } else {
+                            scope.launch {
+                                val geocoded = forwardGeocodeEthiopia(context, query)
+                                if (geocoded != null && EthiopiaGeo.isWithinBounds(geocoded.latitude, geocoded.longitude)) {
+                                    localError = null
+                                    currentOnLocationSelected(
+                                        geocoded.latitude,
+                                        geocoded.longitude,
+                                        LocationPrecision.APPROXIMATE
+                                    )
+                                } else {
+                                    localError = "Could not find \"$query\" in Ethiopia. Tap the map to place a pin."
+                                    currentOnError(localError!!)
+                                }
+                            }
                         }
                     }
                 },
@@ -334,8 +386,8 @@ private fun handleDeviceLocation(
     onLocationSelected: (Double, Double, String) -> Unit,
     onError: (String) -> Unit
 ) {
-    if (!AddisAbabaGeo.isWithinBounds(location.latitude, location.longitude)) {
-        onError("Your current location is outside Addis Ababa. Tap the map to set the pin.")
+    if (!EthiopiaGeo.isWithinBounds(location.latitude, location.longitude)) {
+        onError("Your current location is outside Ethiopia. Tap the map to set the pin.")
         return
     }
     val isPrecise = hasFinePermission &&
@@ -345,9 +397,59 @@ private fun handleDeviceLocation(
     onLocationSelected(location.latitude, location.longitude, precision)
 }
 
+@Suppress("DEPRECATION")
+private suspend fun forwardGeocodeEthiopia(context: Context, query: String): GeoCoordinate? =
+    withContext(Dispatchers.IO) {
+        if (!Geocoder.isPresent()) return@withContext null
+        runCatching {
+            val geocoder = Geocoder(context, Locale.US)
+            val fullQuery = if (query.contains("ethiopia", ignoreCase = true)) query else "$query, Ethiopia"
+            val results = geocoder.getFromLocationName(
+                fullQuery,
+                1,
+                EthiopiaGeo.MIN_LATITUDE,
+                EthiopiaGeo.MIN_LONGITUDE,
+                EthiopiaGeo.MAX_LATITUDE,
+                EthiopiaGeo.MAX_LONGITUDE
+            )
+            val first = results?.firstOrNull() ?: return@runCatching null
+            GeoCoordinate(first.latitude, first.longitude)
+        }.getOrNull()
+    }
+
+@Suppress("DEPRECATION")
+private suspend fun reverseGeocodeEthiopia(
+    context: Context,
+    latitude: Double,
+    longitude: Double
+): Pair<String?, String?> = withContext(Dispatchers.IO) {
+    if (Geocoder.isPresent()) {
+        val fromGeocoder = runCatching {
+            val geocoder = Geocoder(context, Locale.US)
+            val addr = geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()
+                ?: return@runCatching null
+            val locality = listOfNotNull(addr.subLocality, addr.locality, addr.adminArea)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .joinToString(", ")
+            val district = addr.subLocality?.takeIf { it.isNotBlank() }
+                ?: addr.locality?.takeIf { it.isNotBlank() }
+                ?: addr.subAdminArea?.takeIf { it.isNotBlank() }
+                ?: addr.adminArea?.takeIf { it.isNotBlank() }
+            Pair(locality.ifBlank { null }, district)
+        }.getOrNull()
+        if (fromGeocoder != null && (fromGeocoder.first != null || fromGeocoder.second != null)) {
+            return@withContext fromGeocoder
+        }
+    }
+    val fallback = EthiopiaGeo.nearestPlaceName(latitude, longitude)
+    Pair(fallback, fallback)
+}
+
 /**
- * Resolves a single device location without Play Services. Network is tried first because it is
- * faster indoors, then GPS; the request is cancelled when the picker leaves composition.
+ * Resolves a single device location without Play Services. Checks recent cached fixes first for
+ * speed, then requests a fresh fix across available providers and falls back to last known.
  */
 private class CurrentLocationRequester {
 
@@ -364,14 +466,35 @@ private class CurrentLocationRequester {
             onError("Location is unavailable on this device. Tap the map instead.")
             return
         }
-        val providers = listOf(
+
+        val allProviders = listOf(
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.GPS_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        )
+        val bestLastKnown = allProviders
+            .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
+            .maxByOrNull { it.time }
+
+        // If we already have a fresh fix (< 2 minutes old), return it immediately.
+        if (bestLastKnown != null && System.currentTimeMillis() - bestLastKnown.time < 120_000L) {
+            onSuccess(bestLastKnown)
+            return
+        }
+
+        val enabledProviders = listOf(
             LocationManager.NETWORK_PROVIDER,
             LocationManager.GPS_PROVIDER
         ).filter { provider ->
             runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
         }
-        if (providers.isEmpty()) {
-            onError("Location services are off. Turn them on or tap the map instead.")
+
+        if (enabledProviders.isEmpty()) {
+            if (bestLastKnown != null) {
+                onSuccess(bestLastKnown)
+            } else {
+                onError("Location services are off. Turn them on or tap the map instead.")
+            }
             return
         }
 
@@ -380,14 +503,18 @@ private class CurrentLocationRequester {
         val executor = ContextCompat.getMainExecutor(context)
         fun fetch(index: Int) {
             if (signal.isCanceled) return
-            if (index >= providers.size) {
-                onError("We couldn't get your location. Tap the map instead.")
+            if (index >= enabledProviders.size) {
+                if (bestLastKnown != null) {
+                    onSuccess(bestLastKnown)
+                } else {
+                    onError("We couldn't get your location. Tap the map instead.")
+                }
                 return
             }
             try {
                 LocationManagerCompat.getCurrentLocation(
                     manager,
-                    providers[index],
+                    enabledProviders[index],
                     signal,
                     executor
                 ) { location ->
@@ -398,7 +525,7 @@ private class CurrentLocationRequester {
                         fetch(index + 1)
                     }
                 }
-            } catch (e: SecurityException) {
+            } catch (_: SecurityException) {
                 onError("Location permission is required. Tap the map instead.")
             }
         }

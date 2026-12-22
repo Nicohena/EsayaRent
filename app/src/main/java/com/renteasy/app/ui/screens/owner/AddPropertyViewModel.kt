@@ -26,7 +26,22 @@ class AddPropertyViewModel @Inject constructor(
 
     fun updateTitle(title: String) { _uiState.value = _uiState.value.copy(title = title) }
     fun updateDescription(description: String) { _uiState.value = _uiState.value.copy(description = description) }
-    fun updateLocation(location: String) { _uiState.value = _uiState.value.copy(location = location) }
+    fun updateLocation(location: String) {
+        val state = _uiState.value
+        if (state.locationPrecision == LocationPrecision.EXACT) {
+            _uiState.value = state.copy(location = location)
+            return
+        }
+        val centroid = EthiopiaGeo.districtCentroid(location)
+            ?: EthiopiaGeo.districtCentroid(state.district)
+        _uiState.value = state.copy(
+            location = location,
+            latitude = centroid?.latitude ?: state.latitude,
+            longitude = centroid?.longitude ?: state.longitude,
+            locationPrecision = if (centroid != null) LocationPrecision.APPROXIMATE else state.locationPrecision,
+            locationError = null
+        )
+    }
 
     /**
      * Approximate pins follow the district while the landlord types. An exact pin placed on the
@@ -38,7 +53,8 @@ class AddPropertyViewModel @Inject constructor(
             _uiState.value = state.copy(district = district)
             return
         }
-        val centroid = AddisAbabaGeo.districtCentroid(district)
+        val centroid = EthiopiaGeo.districtCentroid(district)
+            ?: EthiopiaGeo.districtCentroid(state.location)
         _uiState.value = state.copy(
             district = district,
             latitude = centroid?.latitude,
@@ -69,15 +85,15 @@ class AddPropertyViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(images = _uiState.value.images - url)
     }
 
-    /** Stores a map tap or device-located pin after validating the Addis Ababa bounds. */
+    /** Stores a map tap or device-located pin after validating Ethiopia bounds. */
     fun updateCoordinates(
         latitude: Double,
         longitude: Double,
         precision: String = LocationPrecision.EXACT
     ) {
-        if (!AddisAbabaGeo.isWithinBounds(latitude, longitude)) {
+        if (!EthiopiaGeo.isWithinBounds(latitude, longitude)) {
             _uiState.value = _uiState.value.copy(
-                locationError = AddisAbabaGeo.OUT_OF_BOUNDS_MESSAGE
+                locationError = EthiopiaGeo.OUT_OF_BOUNDS_MESSAGE
             )
             return
         }
@@ -93,6 +109,15 @@ class AddPropertyViewModel @Inject constructor(
         )
     }
 
+    /** Updates address/district fields when a pin is chosen on the map or via GPS. */
+    fun applyResolvedPlaceNames(resolvedLocation: String?, resolvedDistrict: String?) {
+        val state = _uiState.value
+        _uiState.value = state.copy(
+            location = resolvedLocation?.takeIf { it.isNotBlank() } ?: state.location,
+            district = resolvedDistrict?.takeIf { it.isNotBlank() } ?: state.district
+        )
+    }
+
     /** Drops the exact pin and falls back to a district centroid. Used by the picker button. */
     fun useDistrictCentre(): Boolean {
         val district = _uiState.value.district
@@ -102,7 +127,7 @@ class AddPropertyViewModel @Inject constructor(
             )
             return false
         }
-        val centroid = AddisAbabaGeo.approximateLocation(district)
+        val centroid = EthiopiaGeo.approximateLocation(district)
         _uiState.value = _uiState.value.copy(
             latitude = centroid.latitude,
             longitude = centroid.longitude,
@@ -210,7 +235,7 @@ class AddPropertyViewModel @Inject constructor(
         val longitude = state.longitude
         if (latitude != null &&
             longitude != null &&
-            AddisAbabaGeo.isWithinBounds(latitude, longitude)
+            EthiopiaGeo.isWithinBounds(latitude, longitude)
         ) {
             val exact = state.locationPrecision == LocationPrecision.EXACT
             return ResolvedLocation(
@@ -220,7 +245,7 @@ class AddPropertyViewModel @Inject constructor(
             )
         }
 
-        val centroid = AddisAbabaGeo.districtCentroid(state.district) ?: return null
+        val centroid = EthiopiaGeo.districtCentroid(state.district) ?: return null
         return ResolvedLocation(
             coordinate = centroid,
             precision = LocationPrecision.APPROXIMATE,

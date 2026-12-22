@@ -180,9 +180,11 @@ fun AddPropertyScreen(
                     latitude = uiState.latitude,
                     longitude = uiState.longitude,
                     district = uiState.district,
+                    locationText = uiState.location,
                     precision = uiState.locationPrecision,
                     errorMessage = uiState.locationError,
                     onLocationSelected = viewModel::updateCoordinates,
+                    onPlaceResolved = viewModel::applyResolvedPlaceNames,
                     onError = viewModel::reportLocationError,
                     modifier = Modifier.fillMaxWidth()
                 )
