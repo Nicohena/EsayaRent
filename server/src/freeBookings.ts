@@ -81,10 +81,24 @@ export async function handleCreateBookingRequest(
       typeof body.startDate === "number" && Number.isFinite(body.startDate)
         ? Math.trunc(body.startDate)
         : now;
+    const requestedDays =
+      typeof body.days === "number" && Number.isInteger(body.days) && body.days >= 1 && body.days <= 365
+        ? body.days
+        : null;
     const endDate =
-      typeof body.endDate === "number" && Number.isFinite(body.endDate)
-        ? Math.trunc(body.endDate)
-        : startDate + 30 * 86_400_000;
+      requestedDays !== null
+        ? startDate + requestedDays * 86_400_000
+        : typeof body.endDate === "number" && Number.isFinite(body.endDate) && body.endDate > startDate
+          ? Math.trunc(body.endDate)
+          : startDate + 86_400_000;
+    const days = Math.max(1, Math.round((endDate - startDate) / 86_400_000));
+    const pricePerDay =
+      typeof property.pricePerMonth === "number" && Number.isFinite(property.pricePerMonth) && property.pricePerMonth > 0
+        ? Math.trunc(property.pricePerMonth)
+        : 0;
+    const stayAmount = pricePerDay * days;
+    const serviceFee = Math.ceil(stayAmount * 0.03);
+    const totalPrice = stayAmount + serviceFee;
 
     const booking: FirestoreDocument = {
       propertyId,
@@ -94,10 +108,14 @@ export async function handleCreateBookingRequest(
       ownerId,
       startDate,
       endDate,
-      totalPrice: 0,
+      numberOfDays: days,
+      stayAmount,
+      serviceFee,
+      ownerNet: stayAmount,
+      totalPrice,
       currency: "ETB",
       status: "PENDING",
-      paymentStatus: "FREE_REQUEST",
+      paymentStatus: "UNPAID",
       createdAt: now,
       updatedAt: now,
     };
@@ -108,7 +126,7 @@ export async function handleCreateBookingRequest(
         bookingId,
         propertyId,
         status: "PENDING",
-        paymentStatus: "FREE_REQUEST",
+        paymentStatus: "UNPAID",
       }),
     );
   } catch (error) {

@@ -86,8 +86,8 @@ service cloud.firestore {
         || (signedIn() && resource.data.ownerId == request.auth.uid);
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.status in ['DRAFT', 'PENDING']
-        && (!('listingPaymentStatus' in request.resource.data) || request.resource.data.listingPaymentStatus == 'UNPAID')
+        && request.resource.data.status in ['DRAFT', 'PENDING', 'PENDING_REVIEW']
+        && (!('listingPaymentStatus' in request.resource.data) || request.resource.data.listingPaymentStatus in ['UNPAID', 'FREE'])
         && (!('listingFeePaidTotal' in request.resource.data) || request.resource.data.listingFeePaidTotal == 0)
         && (!('verified' in request.resource.data) || request.resource.data.verified == false)
         && (!('isVerified' in request.resource.data) || request.resource.data.isVerified == false)
@@ -102,14 +102,11 @@ service cloud.firestore {
                  .hasAny(['status', 'verified', 'isVerified', 'ownerRating', 'occupancyRate',
                           'ownerId', 'averageRating', 'reviewCount', 'adminComment',
                           'listingPaymentStatus', 'listingFeePaidTotal', 'paidForPrice',
-                          'listingFeeTxRef', 'listingFeePaidAt'])
-            && (!('listingPaymentStatus' in resource.data)
-                || resource.data.listingPaymentStatus != 'PAID'
-                || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pricePerMonth'])));
+                          'listingFeeTxRef', 'listingFeePaidAt']));
       allow delete: if isAdmin()
         || (signedIn()
             && resource.data.ownerId == request.auth.uid
-            && resource.data.status in ['DRAFT', 'PENDING']);
+            && resource.data.status in ['DRAFT', 'PENDING', 'PENDING_REVIEW']);
 
       match /reviews/{reviewId} {
         allow read: if true;

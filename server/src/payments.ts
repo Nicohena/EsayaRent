@@ -43,6 +43,7 @@ interface PaymentStatusData {
 const DAY_MS = 86_400_000;
 const MAX_RENTAL_DAYS = 365;
 const MAX_PRICE_ETB = 100_000_000;
+const SERVICE_FEE_RATE = 0.03;
 const CURRENCY = "ETB";
 const CHAPA_AMOUNT_MULTIPLIER = 100;
 
@@ -131,12 +132,12 @@ function randomId(byteCount: number): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Mirrors the Android estimateCheckoutTotal(): whole months, rounded up from days. */
+/** Daily pricing: stayAmount = days * pricePerDay, serviceFee = ceil(3%), total = stayAmount + serviceFee. */
 function computeRentalAmount(
   startMs: number,
   endMs: number,
-  pricePerMonth: number,
-): { days: number; months: number; amountEtb: number } {
+  pricePerDay: number,
+): { days: number; stayAmountEtb: number; serviceFeeEtb: number; amountEtb: number } {
   const days = Math.round((endMs - startMs) / DAY_MS);
   if (days <= 0) {
     throw new ValidationError("The check-out date must be after the check-in date.");
@@ -144,12 +145,13 @@ function computeRentalAmount(
   if (days > MAX_RENTAL_DAYS) {
     throw new ValidationError(`Bookings longer than ${MAX_RENTAL_DAYS} days are not supported.`);
   }
-  const months = Math.ceil(days / 30);
-  const amountEtb = pricePerMonth * months;
+  const stayAmountEtb = pricePerDay * days;
+  const serviceFeeEtb = Math.ceil(stayAmountEtb * SERVICE_FEE_RATE);
+  const amountEtb = stayAmountEtb + serviceFeeEtb;
   if (!Number.isSafeInteger(amountEtb) || amountEtb <= 0 || amountEtb > MAX_PRICE_ETB) {
     throw new ValidationError("The calculated rental amount is invalid.");
   }
-  return { days, months, amountEtb };
+  return { days, stayAmountEtb, serviceFeeEtb, amountEtb };
 }
 
 function httpsEnvUrl(value: unknown): string | undefined {
@@ -202,12 +204,16 @@ export async function handlePaymentIntent(
   try {
     const body = await readJsonObject(request);
     const propertyId = requireDocumentId(body.propertyId, "propertyId");
+    const existingBookingId = optionalString(body.bookingId);
+    if (existingBookingId && !DOCUMENT_ID_PATTERN.test(existingBookingId)) {
+      throw new ValidationError("bookingId contains invalid characters.");
+    }
     const startMs = parseUtcDate(requireString(body.startDate, "startDate"), "startDate");
     const endMs = parseUtcDate(requireString(body.endDate, "endDate"), "endDate");
     const uid = safeUid(auth.uid);
 
     const todayMs = new Date().setHours(0, 0, 0, 0);
-    if (startMs < todayMs) {
+    if (!existingBookingId && startMs < todayMs) {
       throw new ValidationError("Booking start date cannot be in the past.");
     }
     if (endMs <= startMs) {
@@ -236,49 +242,109 @@ export async function handlePaymentIntent(
       throw new ForbiddenError("You cannot book your own property.");
     }
 
-    const pricePerMonth = requirePositiveInteger(property.pricePerMonth, "pricePerMonth");
-    const { days, months, amountEtb } = computeRentalAmount(startMs, endMs, pricePerMonth);
+    let existingBooking: FirestoreDocument | null = null;
+    if (existingBookingId) {
+      existingBooking = await firestore.getDocument(`bookings/${existingBookingId}`);
+      if (!existingBooking) {
+        throw new NotFoundError("Booking not found.");
+      }
+      if (existingBooking.userId !== uid) {
+        throw new ForbiddenError("You can only pay for your own booking.");
+      }
+      if (existingBooking.propertyId !== propertyId) {
+        throw new ValidationError("Booking does not match this property.");
+      }
+      const bStatus = typeof existingBooking.status === "string" ? existingBooking.status.toUpperCase() : "";
+      if (bStatus !== "CONFIRMED" && bStatus !== "PENDING") {
+        throw new ValidationError("This booking cannot be paid in its current state.");
+      }
+      if (existingBooking.paymentStatus === "SUCCESS") {
+        throw new ValidationError("This booking has already been paid.");
+      }
+    }
+
+    const pricePerDay = requirePositiveInteger(property.pricePerMonth, "pricePerMonth");
+    const effectiveStart = existingBooking && typeof existingBooking.startDate === "number"
+      ? existingBooking.startDate
+      : startMs;
+    const effectiveEnd = existingBooking && typeof existingBooking.endDate === "number"
+      ? existingBooking.endDate
+      : endMs;
+    const { days, stayAmountEtb, serviceFeeEtb, amountEtb } = computeRentalAmount(
+      effectiveStart,
+      effectiveEnd,
+      pricePerDay,
+    );
     const amountCents = amountEtb * CHAPA_AMOUNT_MULTIPLIER;
     if (!Number.isSafeInteger(amountCents)) {
       throw new ValidationError("The calculated payment amount is invalid.");
     }
 
-    const bookingId = randomId(16);
+    const bookingId = existingBookingId ?? randomId(16);
     const txRef = createMerchantReference("RE");
     const now = Date.now();
 
-    const booking: FirestoreDocument = {
-      propertyId,
-      propertyTitle: typeof property.title === "string" ? property.title : "",
-      propertyImageUrl: firstImage(property),
-      userId: uid,
-      ownerId,
-      startDate: startMs,
-      endDate: endMs,
-      numberOfDays: days,
-      numberOfMonths: months,
-      totalPrice: amountEtb,
-      amountCents,
-      currency: CURRENCY,
-      status: "PENDING",
-      paymentStatus: "INITIATED",
-      txRef,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-
-    await firestore.commitPatches([
-      { path: `bookings/${bookingId}`, data: booking },
-      {
-        path: `paymentRefs/${txRef}`,
-        data: {
-          bookingId,
-          userId: uid,
-          createdAt: now,
+    if (existingBookingId) {
+      await firestore.commitPatches([
+        {
+          path: `bookings/${bookingId}`,
+          data: {
+            numberOfDays: days,
+            stayAmount: stayAmountEtb,
+            serviceFee: serviceFeeEtb,
+            ownerNet: stayAmountEtb,
+            totalPrice: amountEtb,
+            amountCents,
+            currency: CURRENCY,
+            paymentStatus: "INITIATED",
+            txRef,
+            updatedAt: now,
+          },
         },
-      },
-    ]);
+        {
+          path: `paymentRefs/${txRef}`,
+          data: {
+            bookingId,
+            userId: uid,
+            createdAt: now,
+          },
+        },
+      ]);
+    } else {
+      const booking: FirestoreDocument = {
+        propertyId,
+        propertyTitle: typeof property.title === "string" ? property.title : "",
+        propertyImageUrl: firstImage(property),
+        userId: uid,
+        ownerId,
+        startDate: effectiveStart,
+        endDate: effectiveEnd,
+        numberOfDays: days,
+        stayAmount: stayAmountEtb,
+        serviceFee: serviceFeeEtb,
+        ownerNet: stayAmountEtb,
+        totalPrice: amountEtb,
+        amountCents,
+        currency: CURRENCY,
+        status: "PENDING",
+        paymentStatus: "INITIATED",
+        txRef,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await firestore.commitPatches([
+        { path: `bookings/${bookingId}`, data: booking },
+        {
+          path: `paymentRefs/${txRef}`,
+          data: {
+            bookingId,
+            userId: uid,
+            createdAt: now,
+          },
+        },
+      ]);
+    }
 
     let checkoutUrl: string;
     try {
@@ -369,6 +435,12 @@ async function verifyAndApplyPayment(
   const rawStatus = verification.status ?? "UNKNOWN";
 
   if (verified) {
+    const stayAmount = typeof booking.stayAmount === "number" && booking.stayAmount > 0
+      ? booking.stayAmount
+      : Math.round(amountEtb / 1.03);
+    const serviceFee = typeof booking.serviceFee === "number" && booking.serviceFee >= 0
+      ? booking.serviceFee
+      : Math.max(0, amountEtb - stayAmount);
     const payment: FirestoreDocument = {
       txRef,
       bookingId,
@@ -376,6 +448,9 @@ async function verifyAndApplyPayment(
       userId: typeof booking.userId === "string" ? booking.userId : "",
       ownerId: typeof booking.ownerId === "string" ? booking.ownerId : "",
       amount: amountEtb,
+      stayAmount,
+      serviceFee,
+      ownerNet: stayAmount,
       currency: CURRENCY,
       status: "SUCCESS",
       chapaReference: verification.chapaReference ?? chapaReference,
@@ -392,15 +467,14 @@ async function verifyAndApplyPayment(
       data: {
         status: "CONFIRMED",
         paymentStatus: "SUCCESS",
+        stayAmount,
+        serviceFee,
+        ownerNet: stayAmount,
         chapaStatus: rawStatus,
         verifiedAt,
         updatedAt: verifiedAt,
       },
     });
-    const propertyId = typeof booking.propertyId === "string" ? booking.propertyId : "";
-    if (propertyId) {
-      patches.push({ path: `properties/${propertyId}`, data: { status: "RENTED" } });
-    }
     await firestore.commitPatches(patches);
     return toPaymentData(txRef, bookingId, amountEtb, "SUCCESS", payment, rawStatus);
   }
