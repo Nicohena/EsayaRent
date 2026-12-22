@@ -22,14 +22,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
-import com.renteasy.app.domain.model.AddisAbabaGeo
+import com.renteasy.app.domain.model.EthiopiaGeo
 import com.renteasy.app.domain.model.GeoCoordinate
 import com.renteasy.app.ui.theme.VerifiedGreen
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.FolderOverlay
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
+@OptIn(ExperimentalMaterial3Api::class)w
 fun MapScreen(
     onPropertyClick: (String) -> Unit,
     viewModel: MapViewModel = hiltViewModel()
@@ -46,7 +45,7 @@ fun MapScreen(
         restoredCamera
             ?.let { GeoCoordinate(it.latitude, it.longitude) }
             ?: viewModel.selectedProperty.value?.coordinate
-            ?: AddisAbabaGeo.CENTER
+            ?: EthiopiaGeo.CENTER
     }
     val mapView = rememberOsmMapView(
         initialCenter = initialCenter,

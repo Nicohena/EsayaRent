@@ -3,7 +3,7 @@ package com.renteasy.app.ui.screens.map
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.renteasy.app.domain.model.AddisAbabaGeo
+import com.renteasy.app.domain.model.EthiopiaGeo
 import com.renteasy.app.domain.model.GeoCoordinate
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyStatus
@@ -139,7 +139,7 @@ class MapViewModel @Inject constructor(
         ) {
             return null
         }
-        val resolved = AddisAbabaGeo.resolve(
+        val resolved = EthiopiaGeo.resolve(
             latitude = property.latitude,
             longitude = property.longitude,
             district = property.district,
