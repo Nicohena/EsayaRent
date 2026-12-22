@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -454,6 +457,8 @@ private suspend fun reverseGeocodeEthiopia(
 private class CurrentLocationRequester {
 
     private var activeSignal: CancellationSignal? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var timeoutRunnable: Runnable? = null
 
     fun request(
         context: Context,
@@ -481,11 +486,14 @@ private class CurrentLocationRequester {
             return
         }
 
-        val allProviders = listOf(
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.GPS_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER
-        )
+        val allProviders = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.PASSIVE_PROVIDER)
+        }
         val bestLastKnown = allProviders
             .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
             .maxByOrNull { it.time }
@@ -496,10 +504,13 @@ private class CurrentLocationRequester {
             return
         }
 
-        val enabledProviders = listOf(
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.GPS_PROVIDER
-        ).filter { provider ->
+        val enabledProviders = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+        }.filter { provider ->
             runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
         }
 
@@ -512,11 +523,8 @@ private class CurrentLocationRequester {
             return
         }
 
-        val signal = CancellationSignal()
-        activeSignal = signal
         val executor = ContextCompat.getMainExecutor(context)
         fun fetch(index: Int) {
-            if (signal.isCanceled) return
             if (index >= enabledProviders.size) {
                 if (bestLastKnown != null) {
                     onSuccess(bestLastKnown)
@@ -525,6 +533,19 @@ private class CurrentLocationRequester {
                 }
                 return
             }
+            val signal = CancellationSignal()
+            activeSignal = signal
+            var completed = false
+            val timeout = Runnable {
+                if (!completed) {
+                    completed = true
+                    signal.cancel()
+                    fetch(index + 1)
+                }
+            }
+            timeoutRunnable = timeout
+            mainHandler.postDelayed(timeout, 8_000L)
+
             try {
                 LocationManagerCompat.getCurrentLocation(
                     manager,
@@ -532,7 +553,9 @@ private class CurrentLocationRequester {
                     signal,
                     executor
                 ) { location ->
-                    if (signal.isCanceled) return@getCurrentLocation
+                    if (completed) return@getCurrentLocation
+                    completed = true
+                    mainHandler.removeCallbacks(timeout)
                     if (location != null) {
                         onSuccess(location)
                     } else {
@@ -540,6 +563,8 @@ private class CurrentLocationRequester {
                     }
                 }
             } catch (_: SecurityException) {
+                completed = true
+                mainHandler.removeCallbacks(timeout)
                 onError("Location permission is required. Tap the map instead.")
             }
         }
@@ -547,6 +572,8 @@ private class CurrentLocationRequester {
     }
 
     fun cancel() {
+        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        timeoutRunnable = null
         activeSignal?.cancel()
         activeSignal = null
     }
