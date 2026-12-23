@@ -21,4 +21,5 @@ interface PropertyRepository {
     suspend fun addProperty(property: Property): Result<Unit>
     suspend fun deleteProperty(id: String): Result<Unit>
     suspend fun updateProperty(property: Property): Result<Unit>
+    suspend fun reListProperty(id: String): Result<Unit>
 }

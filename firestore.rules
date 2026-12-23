@@ -94,13 +94,14 @@ service cloud.firestore {
         && (!('ownerRating' in request.resource.data) || request.resource.data.ownerRating == 0)
         && (!('occupancyRate' in request.resource.data) || request.resource.data.occupancyRate == 0)
         && (!('averageRating' in request.resource.data) || request.resource.data.averageRating == 0)
-        && (!('reviewCount' in request.resource.data) || request.resource.data.reviewCount == 0);
+        && (!('reviewCount' in request.resource.data) || request.resource.data.reviewCount == 0)
+        && (!('rentCount' in request.resource.data) || request.resource.data.rentCount == 0);
       allow update: if isAdmin()
         || (signedIn()
             && resource.data.ownerId == request.auth.uid
             && !request.resource.data.diff(resource.data).affectedKeys()
                  .hasAny(['status', 'verified', 'isVerified', 'ownerRating', 'occupancyRate',
-                          'ownerId', 'averageRating', 'reviewCount', 'adminComment',
+                          'ownerId', 'averageRating', 'reviewCount', 'rentCount', 'adminComment',
                           'listingPaymentStatus', 'listingFeePaidTotal', 'paidForPrice',
                           'listingFeeTxRef', 'listingFeePaidAt']));
       allow delete: if isAdmin()

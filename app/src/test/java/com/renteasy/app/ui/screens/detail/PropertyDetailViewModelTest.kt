@@ -295,6 +295,7 @@ class PropertyDetailViewModelTest {
         override suspend fun addProperty(property: Property): Result<Unit> = Result.success(Unit)
         override suspend fun deleteProperty(id: String): Result<Unit> = Result.success(Unit)
         override suspend fun updateProperty(property: Property): Result<Unit> = Result.success(Unit)
+        override suspend fun reListProperty(id: String): Result<Unit> = Result.success(Unit)
     }
 
     private class FakeFavoriteDao : FavoriteDao {
@@ -343,6 +344,11 @@ class PropertyDetailViewModelTest {
         ): ApiEnvelope<CancelListingDto> = error("not used")
 
         override suspend fun resubmitListing(
+            authorization: String,
+            propertyId: String
+        ): ApiEnvelope<ResubmitListingDto> = error("not used")
+
+        override suspend fun reListListing(
             authorization: String,
             propertyId: String
         ): ApiEnvelope<ResubmitListingDto> = error("not used")

@@ -30,6 +30,8 @@ data class Property(
     val averageRating: Float = 0f,
     /** Server-maintained number of verified reviews. */
     val reviewCount: Int = 0,
+    /** Number of completed rental stays for this listing. */
+    val rentCount: Int = 0,
     val ownerAvatarUrl: String? = null,
     val occupancyRate: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),

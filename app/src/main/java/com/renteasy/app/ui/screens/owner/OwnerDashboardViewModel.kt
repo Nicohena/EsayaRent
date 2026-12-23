@@ -47,6 +47,15 @@ class OwnerDashboardViewModel @Inject constructor(
         .map { list -> list.filter { it.status == BookingStatus.CONFIRMED } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Confirmed and completed stays, used to block re-listing until checkout plus grace. */
+    val stayBookings: StateFlow<List<Booking>> = ownerBookings
+        .map { list ->
+            list.filter {
+                it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val totalEarnings: StateFlow<Int> = ownerBookings
         .map { bookings ->
             bookings.filter {
@@ -88,6 +97,21 @@ class OwnerDashboardViewModel @Inject constructor(
             }
             (occupiedCount * 100) / listedProps.size
         }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val ownerAverageRating: StateFlow<Double> = ownerProperties.map { list ->
+        val totalReviews = list.sumOf { it.reviewCount }
+        if (totalReviews > 0) {
+            list.sumOf { it.averageRating.toDouble() * it.reviewCount } / totalReviews
+        } else {
+            val rated = list.filter { it.averageRating > 0f }
+            if (rated.isEmpty()) 0.0
+            else rated.map { it.averageRating.toDouble() }.average()
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    val ownerTotalReviews: StateFlow<Int> = ownerProperties.map { list ->
+        list.sumOf { it.reviewCount }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     private val _busyBookingId = MutableStateFlow<String?>(null)

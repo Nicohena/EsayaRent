@@ -22,7 +22,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.renteasy.app.domain.model.needsMembershipPayment
-import com.renteasy.app.domain.repository.AuthRepository
 import com.renteasy.app.ui.screens.bookings.MyBookingsScreen
 import com.renteasy.app.ui.screens.checkout.CheckoutScreen
 import com.renteasy.app.ui.screens.detail.PropertyDetailScreen

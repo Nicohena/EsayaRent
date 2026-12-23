@@ -185,4 +185,5 @@ private class FakePropertyRepository(
     override suspend fun addProperty(property: Property): Result<Unit> = Result.success(Unit)
     override suspend fun deleteProperty(id: String): Result<Unit> = Result.success(Unit)
     override suspend fun updateProperty(property: Property): Result<Unit> = Result.success(Unit)
+    override suspend fun reListProperty(id: String): Result<Unit> = Result.success(Unit)
 }

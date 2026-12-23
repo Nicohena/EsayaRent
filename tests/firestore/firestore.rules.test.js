@@ -617,6 +617,7 @@ test("an owner cannot create a property with pre-approved or tampered trust fiel
     { occupancyRate: 100 },
     { averageRating: 5 },
     { reviewCount: 12 },
+    { rentCount: 5 },
     { ownerId: "other-owner" }
   ]) {
     await assertFails(
@@ -639,6 +640,7 @@ test("an owner cannot self-approve or alter protected fields on an existing prop
     { occupancyRate: 95 },
     { averageRating: 5 },
     { reviewCount: 10 },
+    { rentCount: 99 },
     { ownerId: "other-owner" }
   ]) {
     await assertFails(updateDoc(doc(db, "properties/prop-pending"), badUpdate));
@@ -981,6 +983,12 @@ test("an owner cannot change the server-maintained rating aggregate", async () =
       reviewCount: 99
     })
   );
+
+  await assertFails(
+    updateDoc(doc(db, "properties/property-reviewed"), {
+      rentCount: 99
+    })
+  );
 });
 
 test("a new listing cannot start with a pre-filled rating aggregate", async () => {
@@ -998,6 +1006,17 @@ test("a new listing cannot start with a pre-filled rating aggregate", async () =
     })
   );
 
+  await assertFails(
+    setDoc(doc(db, "properties/property-rent-prefilled"), {
+      id: "property-rent-prefilled",
+      ownerId: "alice",
+      ownerName: "Alice",
+      title: "Prefilled rent count",
+      status: "PENDING",
+      rentCount: 25
+    })
+  );
+
   await assertSucceeds(
     setDoc(doc(db, "properties/property-alice-new"), {
       id: "property-alice-new",
@@ -1006,7 +1025,8 @@ test("a new listing cannot start with a pre-filled rating aggregate", async () =
       title: "Trusted new listing",
       status: "PENDING",
       averageRating: 0,
-      reviewCount: 0
+      reviewCount: 0,
+      rentCount: 0
     })
   );
 });

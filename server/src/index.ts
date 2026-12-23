@@ -34,6 +34,7 @@ import { handleMigrateBase64 } from "./migration";
 import { handleCreateBookingRequest } from "./freeBookings";
 import {
   handleCancelListing,
+  handleReListListing,
   handleResubmitListing,
 } from "./listingLifecycle";
 import {
@@ -329,6 +330,12 @@ function buildRoutes(request: Request, env: Env): Route[] {
       pattern: /^\/listings\/([^/]+)\/resubmit$/,
       handle: (params, auth) =>
         handleResubmitListing(request, auth as AuthContext, env, params[0] ?? ""),
+    },
+    {
+      method: "POST",
+      pattern: /^\/listings\/([^/]+)\/re-list$/,
+      handle: (params, auth) =>
+        handleReListListing(request, auth as AuthContext, env, params[0] ?? ""),
     },
     {
       method: "POST",

@@ -3,6 +3,8 @@ package com.renteasy.app.data.repository
 import com.renteasy.app.data.api.BookingStatusApi
 import com.renteasy.app.data.dto.UpdateBookingStatusRequest
 import com.renteasy.app.data.network.IdTokenProvider
+import com.google.gson.Gson
+import com.google.gson.JsonObject
 import com.renteasy.app.domain.model.BookingStatus
 import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
@@ -59,12 +61,37 @@ class WorkerBookingStatusClient @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpException) {
-            Result.failure(IllegalStateException(bookingStatusHttpMessage(e.code())))
+            Result.failure(IllegalStateException(parseHttpErrorMessage(e)))
         } catch (e: IOException) {
             Result.failure(IOException("We couldn't reach the booking service. Check your connection and try again.", e))
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private fun parseHttpErrorMessage(e: HttpException): String {
+        val code = e.code()
+        if (code == 401 || code == 403) {
+            return bookingStatusHttpMessage(code)
+        }
+        try {
+            val errorJson = e.response()?.errorBody()?.string()
+            if (!errorJson.isNullOrBlank()) {
+                val jsonObj = gson.fromJson(errorJson, JsonObject::class.java)
+                val errorObj = jsonObj?.getAsJsonObject("error")
+                val msg = errorObj?.get("message")?.asString?.trim()
+                if (!msg.isNullOrEmpty()) {
+                    return msg
+                }
+            }
+        } catch (_: Exception) {
+            // Fallback to default code mapping if JSON parsing is unavailable
+        }
+        return bookingStatusHttpMessage(code)
+    }
+
+    private companion object {
+        val gson = Gson()
     }
 
     private fun bookingStatusHttpMessage(code: Int): String = when (code) {

@@ -50,6 +50,12 @@ interface ListingPaymentApi {
         @Path("propertyId") propertyId: String
     ): ApiEnvelope<ResubmitListingDto>
 
+    @POST("listings/{propertyId}/re-list")
+    suspend fun reListListing(
+        @Header("Authorization") authorization: String,
+        @Path("propertyId") propertyId: String
+    ): ApiEnvelope<ResubmitListingDto>
+
     @POST("bookings/request")
     suspend fun createFreeBookingRequest(
         @Header("Authorization") authorization: String,

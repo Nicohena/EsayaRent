@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [PropertyEntity::class, FavoriteEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -23,6 +23,15 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 database.execSQL(
                     "ALTER TABLE properties ADD COLUMN reviewCount INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
+        /** Adds the server-maintained completed-stay counter used by discovery sorting. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE properties ADD COLUMN rentCount INTEGER NOT NULL DEFAULT 0"
                 )
             }
         }

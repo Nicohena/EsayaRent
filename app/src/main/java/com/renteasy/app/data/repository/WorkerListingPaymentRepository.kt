@@ -11,6 +11,7 @@ import com.renteasy.app.data.dto.PriceAdjustmentDto
 import com.renteasy.app.data.dto.PriceAdjustmentRequest
 import com.renteasy.app.data.dto.ResubmitListingDto
 import com.renteasy.app.data.network.IdTokenProvider
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.ceil
@@ -91,6 +92,21 @@ class WorkerListingPaymentRepository @Inject constructor(
             }
             env.data
         }
+
+    suspend fun reListListing(propertyId: String): Result<ResubmitListingDto> = try {
+        val env = api.reListListing(
+            authorization = requireBearerToken(),
+            propertyId = propertyId
+        )
+        if (!env.ok || env.data == null) {
+            throw Exception(env.error?.message ?: "Could not re-list property.")
+        }
+        Result.success(env.data)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 
     suspend fun sendFreeBookingRequest(
         propertyId: String,

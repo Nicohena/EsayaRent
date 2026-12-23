@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.renteasy.app.data.dto.CancelListingDto
 import com.renteasy.app.data.dto.PriceAdjustmentDto
 import com.renteasy.app.data.repository.WorkerListingPaymentRepository
+import com.renteasy.app.domain.repository.PropertyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +22,8 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class ListingManagementViewModel @Inject constructor(
-    private val listingPaymentRepository: WorkerListingPaymentRepository
+    private val listingPaymentRepository: WorkerListingPaymentRepository,
+    private val propertyRepository: PropertyRepository
 ) : ViewModel() {
 
     private val _isBusy = MutableStateFlow(false)
@@ -91,6 +93,22 @@ class ListingManagementViewModel @Inject constructor(
                 }
                 .onFailure { _message.value = it.message ?: "Could not resubmit listing." }
             _isBusy.value = false
+        }
+    }
+
+    fun reListProperty(propertyId: String) {
+        if (_isBusy.value) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                propertyRepository.reListProperty(propertyId)
+                    .onSuccess {
+                        _message.value = "Property is now re-listed and visible to renters!"
+                    }
+                    .onFailure { _message.value = it.message ?: "Could not re-list property." }
+            } finally {
+                _isBusy.value = false
+            }
         }
     }
 

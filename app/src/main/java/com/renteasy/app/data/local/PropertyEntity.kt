@@ -43,6 +43,8 @@ data class PropertyEntity(
     val averageRating: Float,
     @ColumnInfo(defaultValue = "0")
     val reviewCount: Int,
+    @ColumnInfo(defaultValue = "0")
+    val rentCount: Int = 0,
     val ownerAvatarUrl: String?,
     val occupancyRate: Int,
     val createdAt: Long,
@@ -84,6 +86,7 @@ data class PropertyEntity(
             ownerRating = ownerRating,
             averageRating = averageRating,
             reviewCount = reviewCount,
+            rentCount = rentCount,
             ownerAvatarUrl = ownerAvatarUrl,
             occupancyRate = occupancyRate,
             createdAt = createdAt,
@@ -122,6 +125,7 @@ data class PropertyEntity(
             ownerRating = property.ownerRating,
             averageRating = property.averageRating,
             reviewCount = property.reviewCount,
+            rentCount = property.rentCount,
             ownerAvatarUrl = property.ownerAvatarUrl,
             occupancyRate = property.occupancyRate,
             createdAt = property.createdAt,

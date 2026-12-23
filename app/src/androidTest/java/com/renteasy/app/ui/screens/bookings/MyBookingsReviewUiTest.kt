@@ -48,6 +48,7 @@ class MyBookingsReviewUiTest {
                     canReview = true,
                     isReviewed = false,
                     onCancelClick = {},
+                    onCompleteStay = {},
                     onReviewClick = { reviewClicks++ },
                     onContactOwner = { _, _, _, _, _ -> }
                 )
@@ -68,6 +69,7 @@ class MyBookingsReviewUiTest {
                     canReview = false,
                     isReviewed = false,
                     onCancelClick = {},
+                    onCompleteStay = {},
                     onReviewClick = {},
                     onContactOwner = { _, _, _, _, _ -> }
                 )
@@ -87,6 +89,7 @@ class MyBookingsReviewUiTest {
                     canReview = true,
                     isReviewed = true,
                     onCancelClick = {},
+                    onCompleteStay = {},
                     onReviewClick = {},
                     onContactOwner = { _, _, _, _, _ -> }
                 )

@@ -92,6 +92,10 @@ class MyBookingsViewModel @Inject constructor(
     private val _actionMessage = MutableStateFlow<String?>(null)
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
 
+    /** Booking ids with a checkout request in flight, so repeated taps cannot race. */
+    private val _completingBookingIds = MutableStateFlow<Set<String>>(emptySet())
+    val completingBookingIds: StateFlow<Set<String>> = _completingBookingIds.asStateFlow()
+
     fun clearActionMessage() {
         _actionMessage.value = null
     }
@@ -106,6 +110,26 @@ class MyBookingsViewModel @Inject constructor(
                 "Booking cancelled."
             } else {
                 result.exceptionOrNull()?.message ?: "Could not cancel booking."
+            }
+        }
+    }
+
+    fun completeStay(bookingId: String) {
+        if (bookingId in _completingBookingIds.value) return
+        _completingBookingIds.update { it + bookingId }
+        viewModelScope.launch {
+            try {
+                val result = bookingRepository.updateBookingStatus(
+                    id = bookingId,
+                    status = BookingStatus.COMPLETED
+                )
+                _actionMessage.value = if (result.isSuccess) {
+                    "Stay completed! You can now leave a review for your stay."
+                } else {
+                    result.exceptionOrNull()?.message ?: "Could not complete stay."
+                }
+            } finally {
+                _completingBookingIds.update { it - bookingId }
             }
         }
     }

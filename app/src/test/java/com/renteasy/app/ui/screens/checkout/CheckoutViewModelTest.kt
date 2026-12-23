@@ -567,6 +567,7 @@ class CheckoutViewModelTest {
         override suspend fun addProperty(property: Property): Result<Unit> = error("not used")
         override suspend fun deleteProperty(id: String): Result<Unit> = error("not used")
         override suspend fun updateProperty(property: Property): Result<Unit> = error("not used")
+        override suspend fun reListProperty(id: String): Result<Unit> = Result.success(Unit)
     }
 
     private class FakeAuthRepository : AuthRepository {

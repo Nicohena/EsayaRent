@@ -12,6 +12,13 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import javax.inject.Inject
 
+enum class SortOption(val label: String) {
+    ALL("All"),
+    HIGHLY_RATED("Highly Rated"),
+    NEWLY_LISTED("Newly Listed"),
+    MOST_POPULAR("Most Popular")
+}
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: PropertyRepository,
@@ -20,6 +27,9 @@ class HomeViewModel @Inject constructor(
 
     private val _selectedCategory = MutableStateFlow<PropertyCategory?>(null)
     val selectedCategory = _selectedCategory.asStateFlow()
+
+    private val _selectedSortOption = MutableStateFlow(SortOption.ALL)
+    val selectedSortOption = _selectedSortOption.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
@@ -38,15 +48,31 @@ class HomeViewModel @Inject constructor(
     val properties: StateFlow<List<Property>> = combine(
         repository.getProperties().onEach { _isLoading.value = false },
         _selectedCategory,
+        _selectedSortOption,
         _searchQuery.debounce { query -> if (query.isBlank()) 0L else 200L }.distinctUntilChanged()
-    ) { list, category, query ->
+    ) { list, category, sortOption, query ->
         val byCategory = if (category == null) list else list.filter { it.category == category }
-        if (query.isBlank()) byCategory
+        val filtered = if (query.isBlank()) byCategory
         else byCategory.filter {
             it.title.contains(query, ignoreCase = true) ||
                 it.location.contains(query, ignoreCase = true) ||
                 it.district.contains(query, ignoreCase = true) ||
                 it.description.contains(query, ignoreCase = true)
+        }
+
+        when (sortOption) {
+            SortOption.ALL -> filtered
+            SortOption.HIGHLY_RATED -> filtered.sortedWith(
+                compareByDescending<Property> { it.averageRating }
+                    .thenByDescending { it.reviewCount }
+                    .thenByDescending { it.createdAt }
+            )
+            SortOption.NEWLY_LISTED -> filtered.sortedByDescending { it.createdAt }
+            SortOption.MOST_POPULAR -> filtered.sortedWith(
+                compareByDescending<Property> { it.rentCount }
+                    .thenByDescending { it.reviewCount }
+                    .thenByDescending { it.averageRating }
+            )
         }
     }
         .flowOn(Dispatchers.Default)
@@ -54,6 +80,10 @@ class HomeViewModel @Inject constructor(
 
     fun selectCategory(category: PropertyCategory?) {
         _selectedCategory.value = category
+    }
+
+    fun selectSortOption(option: SortOption) {
+        _selectedSortOption.value = option
     }
 
     fun updateSearchQuery(query: String) {

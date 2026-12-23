@@ -15,6 +15,16 @@ import {
 import type { AuthContext, Env, FirestoreDocument } from "./types";
 
 const DOCUMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const RE_LIST_GRACE_MS = 24 * 60 * 60 * 1000;
+
+function bookingEndTime(data: FirestoreDocument): number | null {
+  for (const value of [data.checkOutDate, data.endDate]) {
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      return Math.trunc(value);
+    }
+  }
+  return null;
+}
 
 function requireDocumentId(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -145,6 +155,61 @@ export async function handleResubmitListing(
       successEnvelope({
         propertyId,
         status: "PENDING_REVIEW",
+      }),
+    );
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function handleReListListing(
+  _request: Request,
+  auth: AuthContext,
+  env: Env,
+  propertyIdParam: string,
+): Promise<Response> {
+  try {
+    const propertyId = requireDocumentId(propertyIdParam, "propertyId");
+    const firestore = createFirestoreClient(env);
+    const property = await requireOwnedProperty(firestore, propertyId, auth.uid);
+
+    const status = String(property.status || "").toUpperCase();
+    if (status !== "RESERVED" && status !== "RENTED") {
+      throw new ValidationError("Only reserved or rented listings can be re-listed.");
+    }
+
+    const now = Date.now();
+    const bookings = await firestore.queryCollection("bookings", {
+      whereEquals: { field: "propertyId", value: propertyId },
+      limit: 200,
+    });
+    const hasBlockingStay = bookings.some((entry) => {
+      const bookingStatus =
+        typeof entry.data.status === "string" ? entry.data.status.toUpperCase() : "";
+      if (bookingStatus === "CONFIRMED") return true;
+      if (bookingStatus !== "COMPLETED") return false;
+      const endTime = bookingEndTime(entry.data);
+      return endTime !== null && endTime + RE_LIST_GRACE_MS > now;
+    });
+    if (hasBlockingStay) {
+      throw new ValidationError(
+        "This property still has an active stay or a 24-hour checkout grace period.",
+      );
+    }
+
+    await firestore.patchDocument(
+      `properties/${propertyId}`,
+      {
+        status: "APPROVED",
+        updatedAt: now,
+      },
+      ["status", "updatedAt"],
+    );
+
+    return jsonResponse(
+      successEnvelope({
+        propertyId,
+        status: "APPROVED",
       }),
     );
   } catch (error) {

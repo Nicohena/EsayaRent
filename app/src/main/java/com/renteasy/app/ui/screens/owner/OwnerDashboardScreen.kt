@@ -35,6 +35,7 @@ import coil.compose.AsyncImage
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyStatus
 import com.renteasy.app.domain.model.Booking
+import java.util.Locale
 
 @Composable
 fun OwnerDashboardScreen(
@@ -51,6 +52,8 @@ fun OwnerDashboardScreen(
     val ownerName by viewModel.ownerName.collectAsState()
     val totalEarnings by viewModel.totalEarnings.collectAsState()
     val occupancyRate by viewModel.occupancyRate.collectAsState()
+    val ownerAverageRating by viewModel.ownerAverageRating.collectAsState()
+    val ownerTotalReviews by viewModel.ownerTotalReviews.collectAsState()
     val verificationLevel by viewModel.verificationLevel.collectAsState()
     val actionMessage by viewModel.actionMessage.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -178,6 +181,16 @@ fun OwnerDashboardScreen(
                     totalEarnings = String.format("%,d", totalEarnings)
                 )
                 Spacer(Modifier.height(16.dp))
+            }
+
+            if (ownerAverageRating > 0.0) {
+                item {
+                    OwnerRatingCard(
+                        averageRating = ownerAverageRating,
+                        totalReviews = ownerTotalReviews
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
             }
 
             item {
@@ -357,292 +370,6 @@ fun OwnerDashboardScreen(
             
             item {
                 Spacer(Modifier.height(80.dp))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun OwnerTopBar() {
-    TopAppBar(
-        title = { Text("RentEasy", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black) },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-    )
-}
-
-@Composable
-fun EarningsCard(totalEarnings: String, trend: String? = null) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Surface(
-                    color = Color.White.copy(alpha = 0.05f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.Payments, 
-                        contentDescription = null, 
-                        tint = MaterialTheme.colorScheme.onBackground, 
-                        modifier = Modifier.padding(8.dp)
-                    )
-                }
-                if (trend != null) {
-                    Surface(
-                        color = VerifiedGreen.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(4.dp)
-                    ) {
-                        Text(
-                            text = trend,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            color = VerifiedGreen,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-            Text("TOTAL EARNINGS (NET)", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = totalEarnings, 
-                    style = MaterialTheme.typography.headlineLarge, 
-                    color = MaterialTheme.colorScheme.onBackground, 
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = " ETB", 
-                    style = MaterialTheme.typography.titleMedium, 
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, 
-                    modifier = Modifier.padding(bottom = 6.dp, start = 4.dp)
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "After 3% RentEasy platform fee",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-    }
-}
-
-@Composable
-fun ActiveListingsCard(modifier: Modifier, count: Int) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Surface(
-                color = Color.White.copy(alpha = 0.05f),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    Icons.Outlined.Apartment, 
-                    contentDescription = null, 
-                    tint = MaterialTheme.colorScheme.onBackground, 
-                    modifier = Modifier.padding(8.dp)
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            Text("ACTIVE LISTINGS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(text = "$count", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)
-            Text(text = "Properties", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-fun OccupancyCard(modifier: Modifier, rate: Int) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.BarChart, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Occupancy Rate", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-            }
-            Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.height(12.dp))
-            Text(text = "$rate%", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { rate / 100f },
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color.White.copy(alpha = 0.1f)
-            )
-        }
-    }
-}
-
-@Composable
-fun BookingRequestItem(
-    booking: Booking,
-    isBusy: Boolean = false,
-    onAccept: () -> Unit,
-    onReject: () -> Unit
-) {
-    val dateFormatter = remember { java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault()) }
-    val dateText = "${dateFormatter.format(java.util.Date(booking.startDate))} - ${dateFormatter.format(java.util.Date(booking.endDate))}"
-
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(48.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Renter", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    }
-                    Text(booking.propertyTitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
-                }
-                Icon(Icons.Default.Notifications, contentDescription = null, tint = VerifiedGreen, modifier = Modifier.size(20.dp))
-            }
-            
-            Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(dateText, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                Spacer(Modifier.width(16.dp))
-                Icon(Icons.Outlined.Payments, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("${booking.totalPrice} ETB", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            }
-            
-            Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onAccept,
-                    enabled = !isBusy,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(if (isBusy) "Working..." else "Accept", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(
-                    onClick = onReject,
-                    enabled = !isBusy,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Text("Reject", color = MaterialTheme.colorScheme.onBackground)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun OwnerPropertyCard(property: Property, onClick: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.renteasy.app.ui.components.RentEasyImage(
-                model = property.images.firstOrNull(),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-                contentScale = ContentScale.Crop
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(property.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(property.location, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${property.pricePerMonth} ${property.currency}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("/mo", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                }
-            }
-            PropertyStatusChip(property.status)
-        }
-    }
-}
-
-@Composable
-fun PropertyStatusChip(status: PropertyStatus) {
-    val (color, bgColor) = when (status) {
-        PropertyStatus.APPROVED, PropertyStatus.AVAILABLE -> VerifiedGreen to VerifiedGreen.copy(alpha = 0.1f)
-        PropertyStatus.DRAFT -> Color(0xFF64748B) to Color(0xFF64748B).copy(alpha = 0.12f)
-        PropertyStatus.PENDING, PropertyStatus.PENDING_REVIEW, PropertyStatus.RESERVED -> Color(0xFFFFC107) to Color(0xFFFFC107).copy(alpha = 0.1f)
-        PropertyStatus.CHANGES_REQUESTED -> Color(0xFFF97316) to Color(0xFFF97316).copy(alpha = 0.12f)
-        PropertyStatus.REJECTED, PropertyStatus.CANCELLED, PropertyStatus.RENTED -> Color.Red to Color.Red.copy(alpha = 0.1f)
-    }
-    Surface(
-        color = bgColor,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Text(
-            text = status.name,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            color = color,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-fun EmptyListingsPlaceholder(onAddListing: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().height(200.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(Icons.Outlined.Apartment, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
-            Spacer(Modifier.height(16.dp))
-            Text("No listings yet", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-            Text("Start earning by listing your property", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = onAddListing,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text("List a Property", color = Color.White)
             }
         }
     }

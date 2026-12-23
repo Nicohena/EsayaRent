@@ -1,5 +1,6 @@
 package com.renteasy.app.data.repository
 
+import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.renteasy.app.data.image.MediaUrls
 import com.renteasy.app.data.local.PropertyDao
@@ -8,6 +9,7 @@ import com.renteasy.app.di.IoDispatcher
 import com.renteasy.app.domain.model.*
 import com.renteasy.app.domain.repository.PropertyRepository
 import com.renteasy.app.data.dto.PropertyDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -25,8 +27,6 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import dagger.hilt.android.qualifiers.ApplicationContext
-import android.content.Context
 
 
 @Singleton
@@ -34,8 +34,8 @@ class FirebasePropertyRepository @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val propertyDao: PropertyDao,
     private val mediaUploader: WorkerMediaUploader,
-    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    @ApplicationContext private val context: Context
+    private val listingPaymentRepository: WorkerListingPaymentRepository,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : PropertyRepository {
 
     private val _isOffline = MutableStateFlow(false)
@@ -252,6 +252,24 @@ class FirebasePropertyRepository @Inject constructor(
         }
     }
 
+    override suspend fun reListProperty(id: String): Result<Unit> {
+        return listingPaymentRepository.reListListing(id).map {
+            try {
+                val updatedDoc = firestore.collection("properties").document(id).get().await()
+                if (updatedDoc.exists()) {
+                    val property = updatedDoc.toObject(PropertyDto::class.java)?.toDomain()
+                    if (property != null) {
+                        cacheProperty(id, property)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("FirebasePropertyRepo", "Cache refresh failed for $id", e)
+            }
+        }
+    }
+
     /** Public unbooked listings are the only data shown to renters and cached offline. */
     private fun Property.isPubliclyVisible(): Boolean =
         status == PropertyStatus.APPROVED ||
@@ -296,22 +314,6 @@ class FirebasePropertyRepository @Inject constructor(
                 }
             }
         }
-    }
-
-    /** Re-reads a property after an owner/admin mutation so the cache mirrors Firestore. */
-    private suspend fun refreshCachedProperty(id: String) {
-        val property = try {
-            val snapshot = firestore.collection("properties").document(id).get().await()
-            if (snapshot.exists()) {
-                snapshot.toObject(PropertyDto::class.java)?.toDomain()
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("FirebasePropertyRepo", "Cache refresh failed for $id", e)
-            return
-        }
-        cacheProperty(id, property)
     }
 
     private companion object {

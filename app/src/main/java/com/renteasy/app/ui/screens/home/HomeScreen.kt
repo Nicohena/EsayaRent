@@ -58,6 +58,7 @@ fun HomeScreen(
         membershipState == MembershipState.EXPIRED ||
         membershipState == MembershipState.EXPIRING_SOON
     val selectedCategory by viewModel.selectedCategory.collectAsState()
+    val selectedSortOption by viewModel.selectedSortOption.collectAsState()
     val properties by viewModel.properties.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -205,6 +206,15 @@ fun HomeScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+            }
+
+            // ── Discovery Sort Tabs ──────────────────────────────────────────────
+            item {
+                DiscoverySortTabs(
+                    selectedOption = selectedSortOption,
+                    onOptionSelected = { viewModel.selectSortOption(it) }
+                )
                 Spacer(Modifier.height(24.dp))
             }
 
@@ -290,7 +300,13 @@ fun DiscoveryCard(property: Property, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxSize()
             )
             
-            if (property.isVerified) {
+            if (property.averageRating > 0f) {
+                PropertyRatingBadge(
+                    rating = property.averageRating.toDouble(),
+                    reviewCount = property.reviewCount,
+                    modifier = Modifier.padding(12.dp).align(Alignment.TopStart)
+                )
+            } else if (property.isVerified) {
                 VerifiedBadge(
                     modifier = Modifier.padding(12.dp).align(Alignment.TopStart)
                 )
