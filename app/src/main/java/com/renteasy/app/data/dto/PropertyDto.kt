@@ -36,7 +36,8 @@ data class PropertyDto(
     val listingPaymentStatus: String = "UNPAID",
     val listingFeePaidTotal: Int = 0,
     val paidForPrice: Int = 0,
-    val adminComment: String? = null
+    val adminComment: String? = null,
+    val allowInstantBooking: Boolean = false
 ) {
     fun toDomain(): Property = Property(
         id = id,
@@ -72,7 +73,8 @@ data class PropertyDto(
         listingPaymentStatus = listingPaymentStatus.ifBlank { "UNPAID" },
         listingFeePaidTotal = listingFeePaidTotal,
         paidForPrice = paidForPrice,
-        adminComment = adminComment
+        adminComment = adminComment,
+        allowInstantBooking = allowInstantBooking
     )
 
     companion object {
@@ -110,7 +112,8 @@ data class PropertyDto(
             listingPaymentStatus = p.listingPaymentStatus,
             listingFeePaidTotal = p.listingFeePaidTotal,
             paidForPrice = p.paidForPrice,
-            adminComment = p.adminComment
+            adminComment = p.adminComment,
+            allowInstantBooking = p.allowInstantBooking
         )
     }
 }

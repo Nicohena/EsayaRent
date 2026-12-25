@@ -6,7 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Path
 
-/** Worker endpoint for owner contact details, gated by active renter membership. */
+/** Worker endpoint for owner contact details for signed-in users. */
 interface OwnerContactApi {
 
     @GET("owners/{ownerId}/contact")

@@ -27,11 +27,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /** Adds the server-maintained completed-stay counter used by discovery sorting. */
+        /** Adds rentCount and allowInstantBooking columns for listings. */
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL(
                     "ALTER TABLE properties ADD COLUMN rentCount INTEGER NOT NULL DEFAULT 0"
+                )
+                database.execSQL(
+                    "ALTER TABLE properties ADD COLUMN allowInstantBooking INTEGER NOT NULL DEFAULT 0"
                 )
             }
         }

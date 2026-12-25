@@ -106,14 +106,6 @@ export async function handleAdminProperties(
         };
         const rejectionReason = stringField(data, "rejectionReason");
         if (rejectionReason) item.rejectionReason = rejectionReason;
-        item.listingPaymentStatus = stringField(data, "listingPaymentStatus") || "UNPAID";
-        item.listingFeePaidTotal = numberField(data, "listingFeePaidTotal");
-        const listingFeeTxRef = stringField(data, "listingFeeTxRef");
-        if (listingFeeTxRef) item.listingFeeTxRef = listingFeeTxRef;
-        const listingFeePaidAt = numberField(data, "listingFeePaidAt");
-        if (listingFeePaidAt > 0) item.listingFeePaidAt = listingFeePaidAt;
-        const paidForPrice = numberField(data, "paidForPrice");
-        if (paidForPrice > 0) item.paidForPrice = paidForPrice;
         const adminComment = stringField(data, "adminComment");
         if (adminComment) item.adminComment = adminComment;
         return item;

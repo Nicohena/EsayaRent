@@ -131,13 +131,6 @@ export const adminClientReview = String.raw`    function createZoomImage(label, 
       head.appendChild(who);
       var badges = makeEl("div", "badges");
       badges.appendChild(makeEl("span", "badge badge-renter", String(item.category || "HOUSE")));
-      var payStatus = String(item.listingPaymentStatus || "FREE").toUpperCase();
-      var feeTotal = Number(item.listingFeePaidTotal || 0);
-      var payLabel = payStatus === "PAID"
-        ? "PAID · " + formatPrice(feeTotal, item.currency)
-        : "FREE LISTING";
-      var payBadgeClass = payStatus === "PAID" ? "badge badge-active" : "badge badge-pending";
-      badges.appendChild(makeEl("span", payBadgeClass, payLabel));
       badges.appendChild(makeEl("span", statusBadgeClass(item.status), String(item.status || "PENDING_REVIEW")));
       head.appendChild(badges);
       card.appendChild(head);
@@ -179,31 +172,6 @@ export const adminClientReview = String.raw`    function createZoomImage(label, 
       meta.appendChild(makeEl("span", "", String(item.areaM2 || 0) + " m2"));
       meta.appendChild(makeEl("span", "", validUrls.length + (validUrls.length === 1 ? " photo" : " photos")));
       info.appendChild(meta);
-
-      var payBox = makeEl("div", "property-payment-box" + (payStatus === "PAID" ? " paid" : ""));
-      var statusPart = document.createElement("span");
-      statusPart.appendChild(makeEl("strong", "", "Listing type: "));
-      statusPart.appendChild(document.createTextNode(payStatus === "PAID" ? ("PAID (" + formatPrice(feeTotal, item.currency) + ")") : "Free listing (3% booking service fee)"));
-      payBox.appendChild(statusPart);
-      if (item.listingFeeTxRef) {
-        var refPart = document.createElement("span");
-        refPart.appendChild(makeEl("strong", "", "Ref: "));
-        refPart.appendChild(document.createTextNode(item.listingFeeTxRef));
-        payBox.appendChild(refPart);
-      }
-      if (item.paidForPrice) {
-        var paidPricePart = document.createElement("span");
-        paidPricePart.appendChild(makeEl("strong", "", "Paid for price: "));
-        paidPricePart.appendChild(document.createTextNode(formatPrice(item.paidForPrice, item.currency)));
-        payBox.appendChild(paidPricePart);
-      }
-      if (item.listingFeePaidAt) {
-        var paidAtPart = document.createElement("span");
-        paidAtPart.appendChild(makeEl("strong", "", "Paid at: "));
-        paidAtPart.appendChild(document.createTextNode(formatDate(item.listingFeePaidAt)));
-        payBox.appendChild(paidAtPart);
-      }
-      info.appendChild(payBox);
 
       if (item.description) info.appendChild(makeEl("p", "property-desc", item.description));
       info.appendChild(makeEl("div", "meta-line", "Submitted " + formatDate(item.createdAt) + " · Listing ID " + item.id));

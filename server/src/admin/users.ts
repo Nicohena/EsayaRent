@@ -69,8 +69,6 @@ function toUserItem(id: string, data: FirestoreDocument): AdminUserListItem {
     role,
     isOwner: role === "OWNER" || data.isOwner === true,
     verificationLevel: stringField(data, "verificationLevel") || "BASIC",
-    membershipStatus: stringField(data, "membershipStatus") || undefined,
-    membershipExpiresAt: numberField(data, "membershipExpiresAt") || undefined,
     disabled: boolField(data, "disabled"),
     createdAt: createdAtFor(data),
   };

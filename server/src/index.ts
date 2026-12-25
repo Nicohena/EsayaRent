@@ -42,16 +42,13 @@ import {
   handleListingPaymentIntent,
   handleListingPriceAdjustment,
 } from "./listingPayments";
-import {
-  handleGetMembershipPayment,
-  handleMembershipIntent,
-} from "./membership";
 import { handleGetOwnerContact } from "./ownerContact";
 import {
   handleTestNotification,
   processNotificationsOutbox,
 } from "./fcm";
 import { handleChapaWebhook, handleGetPayment, handlePaymentIntent } from "./payments";
+import { handlePaymentReturn } from "./paymentReturn";
 import { handleAdminDeleteReview, handleSubmitReview } from "./reviews";
 import type { AuthContext, Env, HealthData } from "./types";
 
@@ -275,6 +272,12 @@ function buildRoutes(request: Request, env: Env): Route[] {
     },
     {
       method: "GET",
+      pattern: /^\/payments\/return$/,
+      publicRoute: true,
+      handle: () => handlePaymentReturn(request),
+    },
+    {
+      method: "GET",
       pattern: /^\/payments\/([^/]+)$/,
       handle: (params, auth) =>
         handleGetPayment(request, auth as AuthContext, env, params[0] ?? ""),
@@ -295,17 +298,6 @@ function buildRoutes(request: Request, env: Env): Route[] {
       pattern: /^\/listings\/payment\/([^/]+)$/,
       handle: (params, auth) =>
         handleGetListingPayment(request, auth as AuthContext, env, params[0] ?? ""),
-    },
-    {
-      method: "POST",
-      pattern: /^\/membership\/intent$/,
-      handle: (_params, auth) => handleMembershipIntent(request, auth as AuthContext, env),
-    },
-    {
-      method: "GET",
-      pattern: /^\/membership\/payment\/([^/]+)$/,
-      handle: (params, auth) =>
-        handleGetMembershipPayment(request, auth as AuthContext, env, params[0] ?? ""),
     },
     {
       method: "GET",

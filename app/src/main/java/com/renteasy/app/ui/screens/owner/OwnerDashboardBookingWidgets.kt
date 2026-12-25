@@ -71,7 +71,8 @@ fun BookingRequestItem(
     booking: Booking,
     isBusy: Boolean = false,
     onAccept: () -> Unit,
-    onReject: () -> Unit
+    onReject: () -> Unit,
+    onMessageRenter: () -> Unit = {}
 ) {
     val dateFormatter = remember { java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault()) }
     val dateText = "${dateFormatter.format(java.util.Date(booking.startDate))} - ${dateFormatter.format(java.util.Date(booking.endDate))}"
@@ -95,10 +96,35 @@ fun BookingRequestItem(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Renter", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        booking.renterName.ifBlank { "Renter" },
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        booking.propertyTitle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                    if (booking.renterPhone.isNotBlank() || booking.renterEmail.isNotBlank()) {
+                        Text(
+                            listOfNotNull(booking.renterPhone.takeIf { it.isNotBlank() }, booking.renterEmail.takeIf { it.isNotBlank() }).joinToString(" • "),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
                     }
-                    Text(booking.propertyTitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                }
+                if (booking.userId.isNotBlank()) {
+                    IconButton(onClick = onMessageRenter) {
+                        Icon(
+                            Icons.Rounded.ChatBubbleOutline,
+                            contentDescription = "Message renter",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 Icon(Icons.Default.Notifications, contentDescription = null, tint = VerifiedGreen, modifier = Modifier.size(20.dp))
             }

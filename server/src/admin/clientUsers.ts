@@ -57,13 +57,6 @@ export const adminClientUsers = String.raw`    function userInitials(name) {
       var info = makeEl("div", "property-meta");
       info.appendChild(makeEl("span", "", "Phone: " + (user.phone || "N/A")));
       info.appendChild(makeEl("span", "", "Verification: " + (user.verificationLevel || "BASIC")));
-      if (user.role === "RENTER" || user.role === "UNKNOWN") {
-        var membershipText = user.membershipStatus || "LEGACY";
-        if (user.membershipStatus === "ACTIVE" && user.membershipExpiresAt) {
-          membershipText += " (expires " + formatDate(user.membershipExpiresAt) + ")";
-        }
-        info.appendChild(makeEl("span", "", "Membership: " + membershipText));
-      }
       info.appendChild(makeEl("span", "", "Created: " + (user.createdAt ? formatDate(user.createdAt) : "Unknown")));
       card.appendChild(info);
 

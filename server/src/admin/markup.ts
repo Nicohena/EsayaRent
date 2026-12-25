@@ -122,10 +122,20 @@ export const adminMarkup = String.raw`  <div class="page">
                   <p id="panelSubtitle">Loading verification requests...</p>
                 </div>
                 <div class="filters" aria-label="Verification filters">
-                  <button class="filter-chip active" type="button" data-status="PENDING_REVIEW">Pending</button>
-                  <button class="filter-chip" type="button" data-status="APPROVED">Approved</button>
-                  <button class="filter-chip" type="button" data-status="REJECTED">Rejected</button>
-                  <button class="filter-chip" type="button" data-status="ALL">All</button>
+                  <input id="verificationSearch" class="filter-input" type="search" placeholder="Search name, email, UID" style="max-width:240px;" />
+                  <div class="filter-group" role="group" aria-label="Role filter">
+                    <span class="filter-label">Role</span>
+                    <button class="filter-chip active" type="button" data-verification-role="ALL">All</button>
+                    <button class="filter-chip" type="button" data-verification-role="OWNER">Owners</button>
+                    <button class="filter-chip" type="button" data-verification-role="RENTER">Renters</button>
+                  </div>
+                  <div class="filter-group" role="group" aria-label="Status filter">
+                    <span class="filter-label">Status</span>
+                    <button class="filter-chip active" type="button" data-status="PENDING_REVIEW">Pending</button>
+                    <button class="filter-chip" type="button" data-status="APPROVED">Approved</button>
+                    <button class="filter-chip" type="button" data-status="REJECTED">Rejected</button>
+                    <button class="filter-chip" type="button" data-status="ALL">All</button>
+                  </div>
                 </div>
               </div>
               <div id="panelBanner" class="panel-banner" role="status"></div>

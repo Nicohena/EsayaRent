@@ -1,5 +1,4 @@
 import {
-  ForbiddenError,
   NotFoundError,
   ValidationError,
   errorResponse,
@@ -7,7 +6,6 @@ import {
   successEnvelope,
 } from "./errors";
 import { createFirestoreClient } from "./firebase";
-import { membershipAccessStatus } from "./membership";
 import type { AuthContext, Env } from "./types";
 
 const DOCUMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -30,10 +28,8 @@ function isOwnerProfile(document: Record<string, unknown>): boolean {
 }
 
 /**
- * GET /owners/{ownerId}/contact — returns an owner's phone number only to
- * privileged accounts or renters with an active yearly membership. Inactive
- * renters must not be able to bypass membership by contacting owners outside
- * the app, so access is denied server-side as well as in the app UI.
+ * GET /owners/{ownerId}/contact — returns an owner's phone number to any
+ * signed-in user (no membership required).
  */
 export async function handleGetOwnerContact(
   _request: Request,
@@ -47,14 +43,6 @@ export async function handleGetOwnerContact(
 
     const caller = await firestore.getDocument(`users/${auth.uid}`);
     if (!caller) throw new NotFoundError("User profile not found.");
-
-    const callerIsPrivileged =
-      auth.admin || caller.isAdmin === true || caller.isOwner === true;
-    if (!callerIsPrivileged && membershipAccessStatus(caller) === "INACTIVE") {
-      throw new ForbiddenError(
-        "An active renter membership is required to view owner contact details.",
-      );
-    }
 
     const owner = await firestore.getDocument(`users/${ownerId}`);
     if (!owner || !isOwnerProfile(owner)) {

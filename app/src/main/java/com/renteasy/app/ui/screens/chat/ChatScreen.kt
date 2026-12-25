@@ -27,9 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.renteasy.app.domain.model.MEMBERSHIP_FEE_ETB
-import com.renteasy.app.domain.model.isMembershipActive
-import com.renteasy.app.domain.model.needsMembershipPayment
 import com.renteasy.app.ui.components.IntentUtils
 import com.renteasy.app.ui.components.OwnerContactViewModel
 import com.renteasy.app.ui.theme.*
@@ -56,7 +53,6 @@ fun ChatScreen(
     propertyImage: String,
     onBack: () -> Unit,
     onNavigateToChat: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
-    onNavigateToMembership: () -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel(),
     contactViewModel: OwnerContactViewModel = hiltViewModel()
 ) {
@@ -64,7 +60,6 @@ fun ChatScreen(
         ChatListScreen(
             onBack = onBack,
             onNavigateToChat = onNavigateToChat,
-            onNavigateToMembership = onNavigateToMembership,
             authViewModel = authViewModel
         )
         return
@@ -72,13 +67,8 @@ fun ChatScreen(
 
     val currentUser by authViewModel.currentUser.collectAsState(initial = null)
     val isGuest = currentUser == null
-    val membershipBlocked = currentUser?.needsMembershipPayment() == true
-    if (isGuest || membershipBlocked) {
-        ChatAccessGate(
-            isGuest = isGuest,
-            onBack = onBack,
-            onNavigateToMembership = onNavigateToMembership
-        )
+    if (isGuest) {
+        ChatAccessGate(onBack = onBack)
         return
     }
 
@@ -100,13 +90,11 @@ fun ChatScreen(
 
     LaunchedEffect(
         ownerId,
-        currentUser?.id,
-        currentUser?.membershipStatus,
-        currentUser?.membershipExpiresAt
+        currentUser?.id
     ) {
         contactViewModel.load(
             ownerId,
-            hasContactAccess = currentUser?.isMembershipActive() == true
+            hasContactAccess = currentUser != null
         )
     }
 
@@ -343,16 +331,21 @@ fun ChatScreen(
                                         )
                                     )
                                 } else {
+                                    val isSenderOwner = signedInUser.isOwner
+                                    val resolvedOwnerId = if (isSenderOwner) senderId else ownerId
+                                    val resolvedRenterId = if (isSenderOwner) ownerId else senderId
+                                    val resolvedOwnerName = if (isSenderOwner) signedInUser.fullName else ownerName
+                                    val resolvedRenterName = if (isSenderOwner) ownerName else signedInUser.fullName
                                     val chatMeta = hashMapOf(
                                         "chatId" to chatId,
-                                        "participants" to listOf(senderId, ownerId).distinct(),
-                                        "renterId" to senderId,
-                                        "ownerId" to ownerId,
-                                        "ownerName" to ownerName,
+                                        "participants" to listOf(resolvedRenterId, resolvedOwnerId).distinct(),
+                                        "renterId" to resolvedRenterId,
+                                        "ownerId" to resolvedOwnerId,
+                                        "ownerName" to resolvedOwnerName,
                                         "propertyTitle" to propertyTitle,
                                         "propertyPrice" to propertyPrice,
                                         "propertyImage" to propertyImage,
-                                        "renterName" to signedInUser.fullName,
+                                        "renterName" to resolvedRenterName,
                                         "lastMessage" to userMessage,
                                         "timestamp" to now
                                     )
@@ -421,23 +414,30 @@ fun ChatBubble(message: Message) {
 fun ChatListScreen(
     onBack: () -> Unit,
     onNavigateToChat: (String, String, String, String, String) -> Unit,
-    onNavigateToMembership: () -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel()
 ) {
     val currentUser by authViewModel.currentUser.collectAsState(initial = null)
-    val membershipBlocked = currentUser?.needsMembershipPayment() == true
     val firestore = remember { FirebaseFirestore.getInstance() }
     val conversations = remember { mutableStateListOf<Map<String, Any>>() }
     var isLoading by remember { mutableStateOf(true) }
 
     DisposableEffect(currentUser) {
         val userId = currentUser?.id
-        if (userId == null || membershipBlocked) {
+        if (userId == null) {
             conversations.clear()
             isLoading = false
             onDispose {}
         } else {
-            val subscription = firestore.collection("chats")
+            val byId = mutableMapOf<String, Map<String, Any>>()
+            fun publish() {
+                conversations.clear()
+                conversations.addAll(byId.values.sortedByDescending { it["timestamp"] as? Long ?: 0L })
+                isLoading = false
+            }
+
+            // Use rules-compliant filtered queries instead of an unfiltered collection listener.
+            val ownerSub = firestore.collection("chats")
+                .whereEqualTo("ownerId", userId)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
                         error.printStackTrace()
@@ -445,19 +445,32 @@ fun ChatListScreen(
                         return@addSnapshotListener
                     }
                     if (snapshot != null) {
-                        val filtered = snapshot.documents.mapNotNull { it.data }.filter { data ->
-                            val renterId = data["renterId"] as? String ?: ""
-                            val ownerId = data["ownerId"] as? String ?: ""
-                            renterId == userId || ownerId == userId
+                        snapshot.documents.forEach { doc ->
+                            doc.data?.let { byId[doc.id] = it }
                         }
-                        conversations.clear()
-                        conversations.addAll(filtered.sortedByDescending { it["timestamp"] as? Long ?: 0L })
+                        publish()
                     }
-                    isLoading = false
                 }
-            
+
+            val renterSub = firestore.collection("chats")
+                .whereEqualTo("renterId", userId)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        error.printStackTrace()
+                        isLoading = false
+                        return@addSnapshotListener
+                    }
+                    if (snapshot != null) {
+                        snapshot.documents.forEach { doc ->
+                            doc.data?.let { byId[doc.id] = it }
+                        }
+                        publish()
+                    }
+                }
+
             onDispose {
-                subscription.remove()
+                ownerSub.remove()
+                renterSub.remove()
             }
         }
     }
@@ -516,14 +529,6 @@ fun ChatListScreen(
             if (currentUser == null) {
                 // If in guest mode, show the lock screen
                 ChatAccessContent(
-                    isGuest = true,
-                    onNavigateToMembership = onNavigateToMembership,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else if (membershipBlocked) {
-                ChatAccessContent(
-                    isGuest = false,
-                    onNavigateToMembership = onNavigateToMembership,
                     modifier = Modifier.fillMaxSize()
                 )
             } else if (isLoading) {
@@ -712,9 +717,7 @@ fun ChatListScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatAccessGate(
-    isGuest: Boolean,
-    onBack: () -> Unit,
-    onNavigateToMembership: () -> Unit
+    onBack: () -> Unit
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -730,8 +733,6 @@ private fun ChatAccessGate(
         }
     ) { padding ->
         ChatAccessContent(
-            isGuest = isGuest,
-            onNavigateToMembership = onNavigateToMembership,
             modifier = Modifier.fillMaxSize().padding(padding)
         )
     }
@@ -739,8 +740,6 @@ private fun ChatAccessGate(
 
 @Composable
 private fun ChatAccessContent(
-    isGuest: Boolean,
-    onNavigateToMembership: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -756,31 +755,17 @@ private fun ChatAccessContent(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            if (isGuest) "Sign In Required" else "Membership Required",
+            "Sign In Required",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            if (isGuest) {
-                "Please sign in or create an account to view your messages and chat with room owners."
-            } else {
-                "An active RentEasy renter membership is required to message owners. " +
-                    "Pay ${MEMBERSHIP_FEE_ETB} ETB per year to activate or renew your membership."
-            },
+            "Please sign in or create an account to view your messages and chat with room owners.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        if (!isGuest) {
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = onNavigateToMembership,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Activate Membership – ${MEMBERSHIP_FEE_ETB} ETB")
-            }
-        }
     }
 }

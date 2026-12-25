@@ -43,8 +43,8 @@ data class Property(
     val listingPaymentStatus: String = "UNPAID",
     val listingFeePaidTotal: Int = 0,
     val paidForPrice: Int = 0,
-    /** Optional adjustment note written by an admin for the owner. */
-    val adminComment: String? = null
+    val adminComment: String? = null,
+    val allowInstantBooking: Boolean = false
 )
 
 enum class PropertyCategory(val label: String) {

@@ -202,11 +202,6 @@ export interface AdminPropertyListItem {
   createdAt: number;
   images: string[];
   rejectionReason?: string;
-  listingPaymentStatus?: string;
-  listingFeePaidTotal?: number;
-  listingFeeTxRef?: string;
-  listingFeePaidAt?: number;
-  paidForPrice?: number;
   adminComment?: string;
 }
 
@@ -222,8 +217,6 @@ export interface AdminUserListItem {
   role: "OWNER" | "RENTER" | "ADMIN" | "UNKNOWN";
   isOwner: boolean;
   verificationLevel: string;
-  membershipStatus?: string;
-  membershipExpiresAt?: number;
   disabled: boolean;
   createdAt: number;
 }

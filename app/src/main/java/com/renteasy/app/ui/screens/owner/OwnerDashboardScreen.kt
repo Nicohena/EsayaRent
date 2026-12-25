@@ -42,6 +42,7 @@ fun OwnerDashboardScreen(
     onAddListing: () -> Unit,
     onNavigateToVerification: () -> Unit,
     onNavigateToMyListings: () -> Unit,
+    onMessageRenter: (renterId: String, renterName: String, propertyTitle: String, propertyPrice: String, propertyImage: String) -> Unit = { _, _, _, _, _ -> },
     viewModel: OwnerDashboardViewModel = hiltViewModel()
 ) {
     val myProperties by viewModel.ownerProperties.collectAsState()
@@ -251,7 +252,16 @@ fun OwnerDashboardScreen(
                         booking = request,
                         isBusy = busyBookingId == request.id,
                         onAccept = { viewModel.acceptBooking(request.id) },
-                        onReject = { viewModel.rejectBooking(request.id) }
+                        onReject = { viewModel.rejectBooking(request.id) },
+                        onMessageRenter = {
+                            onMessageRenter(
+                                request.userId,
+                                request.renterName.ifBlank { "Renter" },
+                                request.propertyTitle,
+                                "${request.totalPrice} ETB",
+                                request.propertyImageUrl
+                            )
+                        }
                     )
                     Spacer(Modifier.height(12.dp))
                 }
@@ -311,6 +321,26 @@ fun OwnerDashboardScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (booking.userId.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onMessageRenter(
+                                                booking.userId,
+                                                booking.renterName.ifBlank { "Renter" },
+                                                booking.propertyTitle,
+                                                "${booking.totalPrice} ETB",
+                                                booking.propertyImageUrl
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.ChatBubbleOutline,
+                                            contentDescription = "Message renter",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
                                 OutlinedButton(
                                     onClick = { viewModel.rejectBooking(booking.id) },
                                     enabled = busyBookingId == null,

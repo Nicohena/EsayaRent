@@ -166,8 +166,6 @@ export async function handleAdminPropertyReview(
         status: patch.status,
         isVerified: patch.isVerified,
         adminComment: comment || null,
-        listingPaymentStatus: property.listingPaymentStatus ?? "UNPAID",
-        listingFeePaidTotal: property.listingFeePaidTotal ?? 0,
       }),
     );
   } catch (error) {

@@ -196,7 +196,10 @@ function readStoredSlots(verification: FirestoreDocument, uid: string): Verifica
 export async function handleAdminVerifications(auth: AuthContext, env: Env, request: Request): Promise<Response> {
   try {
     requireAdmin(auth);
+    const url = new URL(request.url);
     const statusFilter = parseListStatus(request, VERIFICATION_STATUS_FILTERS, "PENDING_REVIEW");
+    const roleFilter = (url.searchParams.get("role") || "ALL").trim().toUpperCase();
+    const query = (url.searchParams.get("q") || "").trim().toLowerCase();
     const firestore = createFirestoreClient(env);
     const rows = await firestore.queryCollection("verifications", {
       whereEquals: statusFilter ? { field: "status", value: statusFilter } : undefined,
@@ -220,6 +223,15 @@ export async function handleAdminVerifications(auth: AuthContext, env: Env, requ
         const rejectionReason = stringField(data, "rejectionReason");
         if (rejectionReason) item.rejectionReason = rejectionReason;
         return item;
+      })
+      .filter((item) => {
+        if (roleFilter === "OWNER" && !item.isOwner) return false;
+        if (roleFilter === "RENTER" && item.isOwner) return false;
+        if (query) {
+          const haystack = `${item.userName} ${item.userEmail} ${item.uid}`.toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
       })
       .sort((a, b) => a.submittedAt - b.submittedAt);
 

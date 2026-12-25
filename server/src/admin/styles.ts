@@ -134,9 +134,6 @@ export const adminStyles = String.raw`  <style>
     .property-images.count-1 .doc-frame { aspect-ratio: 4 / 3; }
     .property-images.count-0 { grid-template-columns: 1fr; }
     .property-images .doc-frame, .property-images .doc-missing { aspect-ratio: 1 / 1; }
-    .property-payment-box { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0d1620; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
-    .property-payment-box strong { color: var(--text); }
-    .property-payment-box.paid { border-color: rgba(57, 198, 123, 0.35); background: rgba(57, 198, 123, 0.06); }
     .property-title { margin: 0; font-size: 20px; font-weight: 700; } .property-price { margin: 8px 0 0; font-size: 20px; font-weight: 800; color: #baf0d2; }
     .property-price span { color: var(--muted); font-size: 13px; font-weight: 600; }
     .property-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 14px; color: var(--muted); font-size: 13px; }

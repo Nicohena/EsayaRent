@@ -45,6 +45,8 @@ data class PropertyEntity(
     val reviewCount: Int,
     @ColumnInfo(defaultValue = "0")
     val rentCount: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val allowInstantBooking: Boolean = false,
     val ownerAvatarUrl: String?,
     val occupancyRate: Int,
     val createdAt: Long,
@@ -87,6 +89,7 @@ data class PropertyEntity(
             averageRating = averageRating,
             reviewCount = reviewCount,
             rentCount = rentCount,
+            allowInstantBooking = allowInstantBooking,
             ownerAvatarUrl = ownerAvatarUrl,
             occupancyRate = occupancyRate,
             createdAt = createdAt,
@@ -126,6 +129,7 @@ data class PropertyEntity(
             averageRating = property.averageRating,
             reviewCount = property.reviewCount,
             rentCount = property.rentCount,
+            allowInstantBooking = property.allowInstantBooking,
             ownerAvatarUrl = property.ownerAvatarUrl,
             occupancyRate = property.occupancyRate,
             createdAt = property.createdAt,

@@ -10,6 +10,7 @@ crons = ["* * * * *"]
 ENVIRONMENT = "dev"
 WORKER_VERSION = "0.1.0"
 FIREBASE_PROJECT_ID = "renteasy-app-bfd0a"
+CHAPA_RETURN_URL = "https://renteasy-worker.renteasy-dev.workers.dev/payments/return"
 
 FIREBASE_WEB_API_KEY = "AIzaSyDErh2FxN0e745x0jNehy9sRiKwq8pcVy4"
 

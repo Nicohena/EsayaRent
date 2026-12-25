@@ -45,7 +45,6 @@ sealed class Screen(val route: String) {
     object PriceAlerts : Screen("price_alerts")
     object AboutSupport : Screen("about_support")
     object Messages : Screen("messages")
-    object Membership : Screen("membership")
     
     object Checkout : Screen("checkout/{propertyId}?days={days}&bookingId={bookingId}") {
         fun createRoute(propertyId: String, days: Int = 1, bookingId: String? = null): String {

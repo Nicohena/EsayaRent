@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "1de099986b17f7db032f1c65471988ef",
+    "identityHash": "28d58f25ea350ce34936fd7051388f9c",
     "entities": [
       {
         "tableName": "properties",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `location` TEXT NOT NULL, `district` TEXT NOT NULL, `pricePerMonth` INTEGER NOT NULL, `currency` TEXT NOT NULL, `isVerified` INTEGER NOT NULL, `status` TEXT NOT NULL, `imagesJson` TEXT NOT NULL, `category` TEXT NOT NULL, `bedrooms` INTEGER NOT NULL, `bathrooms` INTEGER NOT NULL, `areaM2` INTEGER NOT NULL, `rooms` INTEGER NOT NULL, `floorNumber` INTEGER NOT NULL, `hasParkingSpace` INTEGER NOT NULL, `description` TEXT NOT NULL, `amenitiesJson` TEXT NOT NULL, `ownerId` TEXT NOT NULL, `ownerName` TEXT NOT NULL, `ownerRating` REAL NOT NULL, `averageRating` REAL NOT NULL DEFAULT 0, `reviewCount` INTEGER NOT NULL DEFAULT 0, `rentCount` INTEGER NOT NULL DEFAULT 0, `ownerAvatarUrl` TEXT, `occupancyRate` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `cachedAt` INTEGER NOT NULL, `latitude` REAL, `longitude` REAL, `locationPrecision` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `location` TEXT NOT NULL, `district` TEXT NOT NULL, `pricePerMonth` INTEGER NOT NULL, `currency` TEXT NOT NULL, `isVerified` INTEGER NOT NULL, `status` TEXT NOT NULL, `imagesJson` TEXT NOT NULL, `category` TEXT NOT NULL, `bedrooms` INTEGER NOT NULL, `bathrooms` INTEGER NOT NULL, `areaM2` INTEGER NOT NULL, `rooms` INTEGER NOT NULL, `floorNumber` INTEGER NOT NULL, `hasParkingSpace` INTEGER NOT NULL, `description` TEXT NOT NULL, `amenitiesJson` TEXT NOT NULL, `ownerId` TEXT NOT NULL, `ownerName` TEXT NOT NULL, `ownerRating` REAL NOT NULL, `averageRating` REAL NOT NULL DEFAULT 0, `reviewCount` INTEGER NOT NULL DEFAULT 0, `rentCount` INTEGER NOT NULL DEFAULT 0, `allowInstantBooking` INTEGER NOT NULL DEFAULT 0, `ownerAvatarUrl` TEXT, `occupancyRate` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `cachedAt` INTEGER NOT NULL, `latitude` REAL, `longitude` REAL, `locationPrecision` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -156,6 +156,13 @@
             "defaultValue": "0"
           },
           {
+            "fieldPath": "allowInstantBooking",
+            "columnName": "allowInstantBooking",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
             "fieldPath": "ownerAvatarUrl",
             "columnName": "ownerAvatarUrl",
             "affinity": "TEXT",
@@ -254,7 +261,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1de099986b17f7db032f1c65471988ef')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '28d58f25ea350ce34936fd7051388f9c')"
     ]
   }
 }

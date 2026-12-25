@@ -7,7 +7,6 @@ import {
   successEnvelope,
 } from "./errors";
 import { createFirestoreClient } from "./firebase";
-import { membershipAccessStatus } from "./membership";
 import type { AuthContext, Env, FirestoreDocument } from "./types";
 
 const DOCUMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -66,11 +65,6 @@ export async function handleCreateBookingRequest(
 
     const user = await firestore.getDocument(`users/${auth.uid}`);
     if (!user) throw new NotFoundError("User profile not found.");
-    if (membershipAccessStatus(user) === "INACTIVE") {
-      throw new ForbiddenError(
-        "Your RentEasy renter membership is not active. Pay 50 ETB per year in Profile > Membership to send booking requests.",
-      );
-    }
 
     const images = Array.isArray(property.images)
       ? property.images.filter((i): i is string => typeof i === "string" && i.length > 0)
@@ -92,6 +86,27 @@ export async function handleCreateBookingRequest(
           ? Math.trunc(body.endDate)
           : startDate + 86_400_000;
     const days = Math.max(1, Math.round((endDate - startDate) / 86_400_000));
+
+    const existingBookings = await firestore.queryCollection("bookings", {
+      whereEquals: { field: "propertyId", value: propertyId },
+      limit: 200,
+    });
+
+    const hasOverlap = existingBookings.some((other) => {
+      const st = typeof other.data.status === "string" ? other.data.status.toUpperCase() : "";
+      if (st !== "PENDING" && st !== "CONFIRMED" && st !== "COMPLETED") return false;
+      const otherStart = typeof other.data.startDate === "number" ? other.data.startDate : null;
+      const otherEnd = typeof other.data.endDate === "number" ? other.data.endDate : null;
+      if (otherStart !== null && otherEnd !== null) {
+        return startDate < otherEnd && otherStart < endDate;
+      }
+      return false;
+    });
+
+    if (hasOverlap) {
+      throw new ValidationError("A request or reservation already exists for the selected dates.");
+    }
+
     const pricePerDay =
       typeof property.pricePerMonth === "number" && Number.isFinite(property.pricePerMonth) && property.pricePerMonth > 0
         ? Math.trunc(property.pricePerMonth)
@@ -105,6 +120,9 @@ export async function handleCreateBookingRequest(
       propertyTitle: typeof property.title === "string" ? property.title : "",
       propertyImageUrl: images[0] ?? "",
       userId: auth.uid,
+      renterName: typeof user.fullName === "string" ? user.fullName : (typeof user.name === "string" ? user.name : "Renter"),
+      renterEmail: typeof user.email === "string" ? user.email : "",
+      renterPhone: typeof user.phone === "string" ? user.phone : (typeof user.phoneNumber === "string" ? user.phoneNumber : ""),
       ownerId,
       startDate,
       endDate,

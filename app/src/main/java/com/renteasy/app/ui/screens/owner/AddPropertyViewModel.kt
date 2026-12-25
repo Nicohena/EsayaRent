@@ -65,6 +65,7 @@ class AddPropertyViewModel @Inject constructor(
     }
 
     fun updatePrice(price: String) { _uiState.value = _uiState.value.copy(price = price) }
+    fun updateAllowInstantBooking(allow: Boolean) { _uiState.value = _uiState.value.copy(allowInstantBooking = allow) }
     fun updateCategory(category: PropertyCategory) { _uiState.value = _uiState.value.copy(category = category) }
     fun updateBedrooms(count: Int) { _uiState.value = _uiState.value.copy(bedrooms = count) }
     fun updateBathrooms(count: Int) { _uiState.value = _uiState.value.copy(bathrooms = count) }
@@ -194,7 +195,8 @@ class AddPropertyViewModel @Inject constructor(
                 createdAt = System.currentTimeMillis(),
                 latitude = location?.coordinate?.latitude,
                 longitude = location?.coordinate?.longitude,
-                locationPrecision = location?.precision
+                locationPrecision = location?.precision,
+                allowInstantBooking = state.allowInstantBooking
             )
 
             val result = propertyRepository.addProperty(property)
@@ -279,6 +281,7 @@ data class AddPropertyUiState(
     val longitude: Double? = null,
     val locationPrecision: String? = null,
     val locationError: String? = null,
+    val allowInstantBooking: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null
 ) {

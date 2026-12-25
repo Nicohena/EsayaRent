@@ -12,6 +12,8 @@ export const adminClientCore = String.raw`  <script>
       expiresAt: 0,
       section: "dashboard",
       statusFilter: "PENDING_REVIEW",
+      verificationRoleFilter: "ALL",
+      verificationQuery: "",
       propertyStatusFilter: "PENDING_REVIEW",
       userRoleFilter: "ALL",
       userStatusFilter: "ALL",

@@ -29,9 +29,12 @@ export const adminClientActions = String.raw`    async function loadMessages() {
     }
 
     async function loadVerifications() {
-      var data = await authorizedFetch("/admin/verifications?status=" + encodeURIComponent(state.statusFilter));
+      var query = "?status=" + encodeURIComponent(state.statusFilter) +
+        "&role=" + encodeURIComponent(state.verificationRoleFilter) +
+        "&q=" + encodeURIComponent(state.verificationQuery);
+      var data = await authorizedFetch("/admin/verifications" + query);
       state.verifications = (data && data.verifications) || [];
-      if (state.statusFilter === "PENDING_REVIEW") {
+      if (state.statusFilter === "PENDING_REVIEW" && state.verificationRoleFilter === "ALL" && !state.verificationQuery) {
         state.pendingCounts.verifications = state.verifications.length;
       }
     }
@@ -288,6 +291,35 @@ export const adminClientActions = String.raw`    async function loadMessages() {
           runScopedLoad(setBanner, loadVerifications, renderVerifications, "Could not load verifications.");
         });
       }
+
+      var verificationRoleButtons = document.querySelectorAll("[data-verification-role]");
+      for (var vr = 0; vr < verificationRoleButtons.length; vr++) {
+        verificationRoleButtons[vr].addEventListener("click", function (event) {
+          var next = event.currentTarget.getAttribute("data-verification-role");
+          if (!next || next === state.verificationRoleFilter) return;
+          state.verificationRoleFilter = next;
+          for (var k = 0; k < verificationRoleButtons.length; k++) {
+            verificationRoleButtons[k].className = "filter-chip" + (verificationRoleButtons[k].getAttribute("data-verification-role") === next ? " active" : "");
+          }
+          runScopedLoad(setBanner, loadVerifications, renderVerifications, "Could not load verifications.");
+        });
+      }
+
+      var verificationSearchTimer = null;
+      $("verificationSearch").addEventListener("input", function () {
+        window.clearTimeout(verificationSearchTimer);
+        verificationSearchTimer = window.setTimeout(function () {
+          state.verificationQuery = $("verificationSearch").value.trim();
+          runScopedLoad(setBanner, loadVerifications, renderVerifications, "Could not load verifications.");
+        }, 250);
+      });
+      $("verificationSearch").addEventListener("keydown", function (event) {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        window.clearTimeout(verificationSearchTimer);
+        state.verificationQuery = $("verificationSearch").value.trim();
+        runScopedLoad(setBanner, loadVerifications, renderVerifications, "Could not load verifications.");
+      });
 
       var propertyButtons = document.querySelectorAll("[data-property-status]");
       for (var p = 0; p < propertyButtons.length; p++) {

@@ -14,10 +14,6 @@ import javax.inject.Inject
 @HiltAndroidApp
 class RentEasyApp : Application(), ImageLoaderFactory {
 
-    /**
-     * Eagerly created so the session observer is active even if the user never opens a screen
-     * that injects it. This guarantees favourites are cleared immediately on logout.
-     */
     @Suppress("unused")
     @Inject
     lateinit var favoritesManager: FavoritesManager
@@ -27,10 +23,6 @@ class RentEasyApp : Application(), ImageLoaderFactory {
         configureOsmDroid()
     }
 
-    /**
-     * OSMDroid needs a meaningful tile-cache location and user agent before the first map is
-     * created. Keep the cache in app storage so no legacy storage permission is required.
-     */
     private fun configureOsmDroid() {
         @Suppress("DEPRECATION")
         val preferences = android.preference.PreferenceManager.getDefaultSharedPreferences(this)

@@ -41,7 +41,7 @@ class FirebaseOwnerContactRepository @Inject constructor(
                 ?.takeIf { it.isNotEmpty() }
             Result.success(phone)
         } catch (e: Exception) {
-            // Membership, access-denied, or network failures fail closed: the
+            // Access-denied or network failures fail closed: the
             // Call action stays hidden instead of leaking or crashing.
             Result.failure(e)
         }

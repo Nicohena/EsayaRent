@@ -23,7 +23,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.renteasy.app.domain.model.MEMBERSHIP_FEE_ETB
 import com.renteasy.app.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,15 +84,6 @@ fun CreateAccountScreen(
                 UserTypeCard(Modifier.weight(1f), "List Property", isOwner, Icons.Rounded.HomeWork) { isOwner = true }
             }
 
-            if (!isOwner) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Renters pay ${MEMBERSHIP_FEE_ETB} ETB per year. After verifying your email, sign in to pay and activate your membership.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             Spacer(Modifier.height(32.dp))
 
             RegisterField("Full Name", fullName, { fullName = it }, "e.g. Abebe Bikila", Icons.Rounded.Person)
@@ -148,11 +138,7 @@ fun CreateAccountScreen(
             title = { Text("Account Created!") },
             text = {
                 Text(
-                    if (isOwner) {
-                        "We have sent a verification email to $email. Please check your inbox and verify your email before signing in."
-                    } else {
-                        "We have sent a verification email to $email. Verify your email, then sign in and pay ${MEMBERSHIP_FEE_ETB} ETB for your yearly renter membership to send booking requests."
-                    }
+                    "We have sent a verification email to $email. Please check your inbox and verify your email before signing in."
                 )
             },
             confirmButton = {

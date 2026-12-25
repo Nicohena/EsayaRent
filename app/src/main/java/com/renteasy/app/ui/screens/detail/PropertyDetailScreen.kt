@@ -33,8 +33,6 @@ import com.renteasy.app.domain.model.Amenity
 import com.renteasy.app.domain.model.AmenityIcon
 import com.renteasy.app.domain.model.Property
 import com.renteasy.app.domain.model.PropertyStatus
-import com.renteasy.app.domain.model.isMembershipActive
-import com.renteasy.app.domain.model.needsMembershipPayment
 import com.renteasy.app.domain.repository.RatingSummary
 import com.renteasy.app.ui.components.IntentUtils
 import com.renteasy.app.ui.components.OwnerContactViewModel
@@ -51,7 +49,6 @@ fun PropertyDetailScreen(
     onPayAndBook: (Int) -> Unit = {},
     onMessageClick: (String, String, String, String, String) -> Unit,
     onNavigateToVerification: () -> Unit,
-    onNavigateToMembership: () -> Unit = {},
     onSignInRequired: () -> Unit = {},
     viewModel: PropertyDetailViewModel = hiltViewModel(),
     authViewModel: AuthViewModel = hiltViewModel(),
@@ -76,13 +73,11 @@ fun PropertyDetailScreen(
     val isOnline by viewModel.isOnline.collectAsState()
     val ownerPhone by contactViewModel.ownerPhone.collectAsState()
 
-    val canContactOwner = currentUser?.isMembershipActive() == true
+    val canContactOwner = !isGuest
     LaunchedEffect(
         property?.ownerId,
         canContactOwner,
-        currentUser?.id,
-        currentUser?.membershipStatus,
-        currentUser?.membershipExpiresAt
+        currentUser?.id
     ) {
         contactViewModel.load(
             ownerId = property?.ownerId.orEmpty(),
@@ -407,8 +402,6 @@ fun PropertyDetailScreen(
                             val user = currentUser
                             if (user == null) {
                                 showSignInPrompt = true
-                            } else if (user.needsMembershipPayment()) {
-                                onNavigateToMembership()
                             } else {
                                 onMessageClick(p.ownerId, p.ownerName, p.title, p.pricePerMonth.toString(), p.images.firstOrNull() ?: "")
                             }
@@ -511,9 +504,7 @@ fun PropertyDetailScreen(
                     } else {
                         val user = currentUser
                         if (user != null) {
-                            if (user.needsMembershipPayment()) {
-                                onNavigateToMembership()
-                            } else when (user.verificationLevel) {
+                            when (user.verificationLevel) {
                                 com.renteasy.app.domain.model.UserVerificationLevel.FULLY_VERIFIED,
                                 com.renteasy.app.domain.model.UserVerificationLevel.ID_VERIFIED -> verifiedAction()
                                 com.renteasy.app.domain.model.UserVerificationLevel.PENDING_REVIEW -> {
@@ -565,22 +556,24 @@ fun PropertyDetailScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Button(
-                            onClick = { handleVerifiedAction { onPayAndBook(stayDays) } },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(60.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = buttonColor,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text(
-                                text = "Pay & Book",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                        if (p.allowInstantBooking) {
+                            Button(
+                                onClick = { handleVerifiedAction { onPayAndBook(stayDays) } },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(60.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = buttonColor,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text(
+                                    text = "Pay & Book",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 } else {

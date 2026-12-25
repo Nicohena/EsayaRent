@@ -40,7 +40,7 @@ fun MyBookingsScreen(
 ) {
     val currentUser by viewModel.currentUser.collectAsState(initial = null)
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Active", "Past Bookings", "Canceled")
+    val tabs = listOf("Current", "History")
 
     val allBookings by viewModel.renterBookings.collectAsState()
     val reviewDialog by viewModel.reviewDialog.collectAsState()
@@ -58,13 +58,16 @@ fun MyBookingsScreen(
     // Filter bookings based on selected tab
     val filteredBookings = remember(allBookings, selectedTab, currentUser?.id) {
         val uid = currentUser?.id
+        val now = System.currentTimeMillis()
         when (selectedTab) {
-            0 -> allBookings.filter { it.status == BookingStatus.PENDING || it.status == BookingStatus.CONFIRMED }
-            1 -> allBookings.filter { it.status == BookingStatus.COMPLETED }
-            else -> allBookings.filter {
-                it.status == BookingStatus.CANCELLED &&
-                    uid != null &&
-                    it.statusUpdatedBy == uid
+            0 -> allBookings.filter { booking ->
+                booking.status == BookingStatus.PENDING ||
+                    booking.status == BookingStatus.CONFIRMED ||
+                    (booking.status == BookingStatus.COMPLETED && (booking.endDate <= 0L || booking.endDate >= now))
+            }
+            else -> allBookings.filter { booking ->
+                (booking.status == BookingStatus.COMPLETED && booking.endDate in 1 until now) ||
+                    (booking.status == BookingStatus.CANCELLED && uid != null && booking.statusUpdatedBy == uid)
             }
         }
     }

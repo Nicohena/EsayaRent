@@ -16,7 +16,6 @@ import {
 } from "./errors";
 import { createFirestoreClient } from "./firebase";
 import { verifyAndApplyListingPayment } from "./listingPayments";
-import { membershipAccessStatus, verifyAndApplyMembershipPayment } from "./membership";
 import type { AuthContext, Env, FirestoreDocument } from "./types";
 
 
@@ -221,12 +220,6 @@ export async function handlePaymentIntent(
     }
 
     const firestore = createFirestoreClient(env);
-
-    const renter = await firestore.getDocument(`users/${uid}`);
-    const isVerifiedOwner = renter?.isOwner === true;
-    if (!isVerifiedOwner && membershipAccessStatus(renter ?? {}) === "INACTIVE") {
-      throw new ForbiddenError("An active renter membership is required to book properties.");
-    }
 
     const property = await firestore.getDocument(`properties/${propertyId}`);
     if (!property) {
@@ -593,7 +586,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 /**
  * POST /webhooks/chapa — public route authenticated by Chapa's HMAC signature.
- * Re-queries Chapa verification before changing booking, listing, or membership state and is idempotent.
+ * Re-queries Chapa verification before changing booking or listing state and is idempotent.
  */
 export async function handleChapaWebhook(request: Request, env: Env): Promise<Response> {
   try {
@@ -631,17 +624,6 @@ export async function handleChapaWebhook(request: Request, env: Env): Promise<Re
         listingLedger,
       );
       return jsonResponse(successEnvelope({ kind: "LISTING", ...data }));
-    }
-
-    const membershipLedger = await firestore.getDocument(`membership_payments/${txRef}`);
-    if (membershipLedger) {
-      const data = await verifyAndApplyMembershipPayment(
-        firestore,
-        env,
-        txRef,
-        membershipLedger,
-      );
-      return jsonResponse(successEnvelope({ kind: "MEMBERSHIP", ...data }));
     }
 
     const mapping = await firestore.getDocument(`paymentRefs/${txRef}`);
