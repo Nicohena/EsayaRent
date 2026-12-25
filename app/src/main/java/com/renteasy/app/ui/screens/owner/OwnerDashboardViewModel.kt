@@ -32,7 +32,7 @@ class OwnerDashboardViewModel @Inject constructor(
 
     // Single shared Firestore listener per collection for this ViewModel
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val ownerBookings: StateFlow<List<Booking>> = currentUser
+    val ownerBookings: StateFlow<List<Booking>> = currentUser
         .flatMapLatest { user ->
             if (user == null) flowOf(emptyList())
             else bookingRepository.getBookingsByOwner(user.id)

@@ -27,6 +27,7 @@ import com.renteasy.app.ui.screens.checkout.CheckoutScreen
 import com.renteasy.app.ui.screens.detail.PropertyDetailScreen
 import com.renteasy.app.ui.screens.home.HomeScreen
 import com.renteasy.app.ui.screens.owner.OwnerDashboardScreen
+import com.renteasy.app.ui.screens.owner.OwnerBookingsScreen
 import com.renteasy.app.ui.screens.owner.AddPropertyScreen
 import com.renteasy.app.ui.screens.owner.MyListingsScreen
 import com.renteasy.app.ui.screens.verification.IdentityVerificationScreen
@@ -234,19 +235,7 @@ fun RentEasyNavGraph(
         composable(Screen.Bookings.route) {
             val user by authViewModel.currentUser.collectAsState()
             if (user?.isOwner == true) {
-                OwnerDashboardScreen(
-                    onAddListing = { navController.navigate(Screen.AddProperty.route) },
-                    onNavigateToVerification = {
-                        if (user != null && user!!.verificationLevel != com.renteasy.app.domain.model.UserVerificationLevel.BASIC) {
-                            navController.navigate(Screen.VerificationStatus.route)
-                        } else {
-                            navController.navigate(Screen.IdentityVerification.route)
-                        }
-                    },
-                    onNavigateToMyListings = {
-                        navController.navigate(Screen.MyListings.route)
-                    }
-                )
+                OwnerBookingsScreen()
             } else {
                 MyBookingsScreen(
                     onSignInRequired = {
