@@ -138,23 +138,35 @@ export async function handleResubmitListing(
     const firestore = createFirestoreClient(env);
     const property = await requireOwnedProperty(firestore, propertyId, auth.uid);
 
-    // `listingPaymentStatus` was not present on some older listings even when
-    // the Worker recorded a successful fee. `listingFeePaidTotal` is also a
-    // Worker-owned field (Firestore rules reject owner edits), so it is a safe
-    // compatibility signal for those paid listings.
-    const hasPaidListingFee =
-      property.listingPaymentStatus === "PAID" || nonNegativeInt(property.listingFeePaidTotal) > 0;
-    if (!hasPaidListingFee) {
+    // Older listings may be fee-exempt (`FREE`) or may have a paid fee total
+    // without the newer payment-status field. The fee total is Worker-owned,
+    // so it is safe to use as a compatibility signal here.
+    const paymentStatus =
+      typeof property.listingPaymentStatus === "string"
+        ? property.listingPaymentStatus.trim().toUpperCase()
+        : "";
+    const feeIsSettledOrExempt =
+      paymentStatus === "PAID" ||
+      paymentStatus === "FREE" ||
+      nonNegativeInt(property.listingFeePaidTotal) > 0;
+    if (!feeIsSettledOrExempt) {
       throw new ValidationError("Pay the one-time listing fee before submitting for review.");
     }
-    if (property.status !== "CHANGES_REQUESTED") {
+    const currentStatus =
+      typeof property.status === "string" ? property.status.trim().toUpperCase() : "";
+    // The client can retry after a timeout or while its Firestore listener is
+    // catching up. Resubmitting an already queued listing is safely idempotent.
+    if (currentStatus === "PENDING_REVIEW") {
+      return jsonResponse(successEnvelope({ propertyId, status: "PENDING_REVIEW" }));
+    }
+    if (currentStatus !== "CHANGES_REQUESTED") {
       throw new ValidationError("Only listings with requested changes can be resubmitted.");
     }
 
     await firestore.patchDocument(
       `properties/${propertyId}`,
-      { status: "PENDING_REVIEW", updatedAt: Date.now() },
-      ["status", "updatedAt"],
+      { status: "PENDING_REVIEW", adminComment: null, updatedAt: Date.now() },
+      ["status", "adminComment", "updatedAt"],
     );
 
     return jsonResponse(
