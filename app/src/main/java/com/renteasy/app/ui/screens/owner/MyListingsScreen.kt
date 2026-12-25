@@ -548,7 +548,8 @@ fun EditListingDialog(
                         images = images,
                         latitude = latitude,
                         longitude = longitude,
-                        locationPrecision = locationPrecision
+                        locationPrecision = locationPrecision,
+                        status = property.status
                     )
                     onSave(updated)
                 },
