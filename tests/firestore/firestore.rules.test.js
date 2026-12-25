@@ -761,34 +761,12 @@ test("chat participants can send messages as themselves, but forged senders and 
   );
 });
 
-test("inactive renters cannot read chats or send messages, while the owner can", async () => {
+test("membership status does not block chat access, while participant checks still apply", async () => {
   const pending = userDb("pending-renter");
   const expired = userDb("expired-renter");
   const owner = userDb("owner-1");
 
-  await assertFails(getDoc(doc(pending, "chats/chat-1")));
-  await assertFails(getDoc(doc(expired, "chats/chat-1")));
-  await assertFails(
-    setDoc(doc(pending, "chats/chat-1/messages/msg-pending"), {
-      senderId: "pending-renter",
-      text: "Should be blocked",
-      timestamp: Date.now()
-    })
-  );
-  await assertFails(
-    setDoc(doc(expired, "chats/chat-1/messages/msg-expired"), {
-      senderId: "expired-renter",
-      text: "Should be blocked",
-      timestamp: Date.now()
-    })
-  );
-  await assertSucceeds(getDoc(doc(owner, "chats/chat-1")));
-});
-
-test("pending renters cannot create chats or send messages before paying", async () => {
-  const pending = userDb("pending-renter");
-
-  await assertFails(
+  await assertSucceeds(
     setDoc(doc(pending, "chats/chat-pending"), {
       chatId: "chat-pending",
       renterId: "pending-renter",
@@ -796,10 +774,49 @@ test("pending renters cannot create chats or send messages before paying", async
       lastMessage: ""
     })
   );
-  await assertFails(
-    setDoc(doc(pending, "chats/chat-1/messages/msg-pending-2"), {
+  await assertSucceeds(getDoc(doc(pending, "chats/chat-pending")));
+  await assertSucceeds(
+    setDoc(doc(pending, "chats/chat-pending/messages/msg-pending"), {
       senderId: "pending-renter",
-      text: "Blocked",
+      text: "Membership is no longer required",
+      timestamp: Date.now()
+    })
+  );
+
+  await assertSucceeds(
+    setDoc(doc(expired, "chats/chat-expired"), {
+      chatId: "chat-expired",
+      renterId: "expired-renter",
+      ownerId: "owner-1",
+      lastMessage: ""
+    })
+  );
+  await assertSucceeds(getDoc(doc(expired, "chats/chat-expired")));
+  await assertSucceeds(
+    setDoc(doc(expired, "chats/chat-expired/messages/msg-expired"), {
+      senderId: "expired-renter",
+      text: "Membership is no longer required",
+      timestamp: Date.now()
+    })
+  );
+  await assertSucceeds(getDoc(doc(owner, "chats/chat-1")));
+});
+
+test("pending renters can create chats without paying membership", async () => {
+  const pending = userDb("pending-renter");
+
+  await assertSucceeds(
+    setDoc(doc(pending, "chats/chat-pending"), {
+      chatId: "chat-pending",
+      renterId: "pending-renter",
+      ownerId: "owner-1",
+      lastMessage: ""
+    })
+  );
+  await assertSucceeds(
+    setDoc(doc(pending, "chats/chat-pending/messages/msg-pending-2"), {
+      senderId: "pending-renter",
+      text: "No paid membership is required",
       timestamp: Date.now()
     })
   );

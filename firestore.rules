@@ -14,30 +14,8 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // Membership gating for renter features (chat and owner contact details).
-    function callerProfile() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    function callerIsOwnerOrAdmin() {
-      return isAdmin() || (signedIn() && callerProfile().isOwner == true);
-    }
-
-    function renterMembershipActive() {
-      return signedIn()
-        && callerProfile().isOwner != true
-        && (
-          !('membershipStatus' in callerProfile())
-          || (
-            callerProfile().membershipStatus == 'ACTIVE'
-            && callerProfile().membershipExpiresAt is number
-            && callerProfile().membershipExpiresAt > request.time.toMillis()
-          )
-        );
-    }
-
     function canRenterCommunicate() {
-      return signedIn() && (callerIsOwnerOrAdmin() || renterMembershipActive());
+      return signedIn();
     }
 
     // Users: owner can create/update safe profile fields only;
@@ -181,8 +159,7 @@ service cloud.firestore {
     }
 
     // Chats & messages: participants only; senderId must match authenticated user.
-    // Renters must have an active yearly membership (legacy profiles without a
-    // membershipStatus field remain grandfathered) to read or send messages.
+    // Renter membership is free and no longer gates communication.
     match /chats/{chatId} {
       allow read: if isAdmin() || (signedIn() && (
         resource.data.ownerId == request.auth.uid

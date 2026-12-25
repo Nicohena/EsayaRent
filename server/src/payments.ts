@@ -16,7 +16,7 @@ import {
 } from "./errors";
 import { createFirestoreClient } from "./firebase";
 import { verifyAndApplyListingPayment } from "./listingPayments";
-import { membershipAccessStatus, verifyAndApplyMembershipPayment } from "./membership";
+import { verifyAndApplyMembershipPayment } from "./membership";
 import type { AuthContext, Env, FirestoreDocument } from "./types";
 
 
@@ -223,10 +223,7 @@ export async function handlePaymentIntent(
     const firestore = createFirestoreClient(env);
 
     const renter = await firestore.getDocument(`users/${uid}`);
-    const isVerifiedOwner = renter?.isOwner === true;
-    if (!isVerifiedOwner && membershipAccessStatus(renter ?? {}) === "INACTIVE") {
-      throw new ForbiddenError("An active renter membership is required to book properties.");
-    }
+    if (!renter) throw new NotFoundError("User profile not found.");
 
     const property = await firestore.getDocument(`properties/${propertyId}`);
     if (!property) {

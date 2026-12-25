@@ -1,7 +1,4 @@
 import {
-  createHostedCheckout,
-  createIdempotencyKey,
-  createMerchantReference,
   getPaymentMismatchReason,
   verifyPayment,
 } from "./chapa";
@@ -20,8 +17,10 @@ import type { AuthContext, Env, FirestoreDocument } from "./types";
 const DOCUMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const DAY_MS = 86_400_000;
 
-export const MEMBERSHIP_FEE_ETB = 50;
-export const MEMBERSHIP_FEE_CENTS = MEMBERSHIP_FEE_ETB * 100;
+// Historical amount retained only to verify membership payments created before
+// paid membership was removed. New intents are disabled below.
+const LEGACY_MEMBERSHIP_FEE_ETB = 50;
+const LEGACY_MEMBERSHIP_FEE_CENTS = LEGACY_MEMBERSHIP_FEE_ETB * 100;
 export const MEMBERSHIP_TERM_DAYS = 365;
 
 function requireDocumentId(value: unknown, field: string): string {
@@ -41,31 +40,6 @@ function nonNegativeInt(value: unknown): number {
     : 0;
 }
 
-function httpsEnvUrl(value: unknown): string | undefined {
-  return typeof value === "string" && /^https:\/\//i.test(value.trim())
-    ? value.trim()
-    : undefined;
-}
-
-export type MembershipAccess = "NOT_REQUIRED" | "LEGACY" | "ACTIVE" | "INACTIVE";
-
-/**
- * Owners pay the listing fee instead of renter membership. Existing renter
- * profiles created before membership existed have no status field and stay
- * grandfathered; new renters start as PENDING until they pay.
- */
-export function membershipAccessStatus(
-  user: FirestoreDocument,
-  now = Date.now(),
-): MembershipAccess {
-  if (user.isOwner === true || user.isAdmin === true) return "NOT_REQUIRED";
-  const status =
-    typeof user.membershipStatus === "string" ? user.membershipStatus.trim().toUpperCase() : "";
-  if (!status) return "LEGACY";
-  if (status === "ACTIVE" && nonNegativeInt(user.membershipExpiresAt) > now) return "ACTIVE";
-  return "INACTIVE";
-}
-
 export interface MembershipPaymentState {
   txRef: string;
   userId: string;
@@ -79,67 +53,20 @@ export interface MembershipPaymentState {
 
 export async function handleMembershipIntent(
   _request: Request,
-  auth: AuthContext,
-  env: Env,
+  _auth: AuthContext,
+  _env: Env,
 ): Promise<Response> {
-  try {
-    const firestore = createFirestoreClient(env);
-    const user = await firestore.getDocument(`users/${auth.uid}`);
-    if (!user) throw new NotFoundError("User profile not found.");
-    if (user.isOwner === true || user.isAdmin === true) {
-      throw new ValidationError("Owners and admins do not need renter membership.");
-    }
-
-    const txRef = createMerchantReference("RM");
-    const now = Date.now();
-    const ledgerEntry: FirestoreDocument = {
-      txRef,
-      userId: auth.uid,
-      status: "INITIATED",
-      amount: MEMBERSHIP_FEE_ETB,
-      amountCents: MEMBERSHIP_FEE_CENTS,
-      currency: CURRENCY,
-      termDays: MEMBERSHIP_TERM_DAYS,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    await firestore.patchDocument(`membership_payments/${txRef}`, ledgerEntry);
-
-    const checkout = await createHostedCheckout(env, {
-      amountCents: MEMBERSHIP_FEE_CENTS,
-      currency: CURRENCY,
-      merchantReference: txRef,
-      idempotencyKey: createIdempotencyKey(`membership-${auth.uid}-${txRef}`),
-      customer: auth.email ? { email: auth.email } : undefined,
-      returnUrl: httpsEnvUrl(env.CHAPA_RETURN_URL),
-      customization: {
-        title: "RentEasy Renter Membership",
-        description: `Annual renter membership (${MEMBERSHIP_TERM_DAYS} days)`,
+  return jsonResponse(
+    {
+      ok: false,
+      data: null,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Renter membership is free. No payment is required.",
       },
-    });
-
-    await firestore.patchDocument(
-      `membership_payments/${txRef}`,
-      {
-        checkoutUrl: checkout.checkoutUrl,
-        chapaReference: checkout.chapaReference ?? "",
-        updatedAt: Date.now(),
-      },
-      ["checkoutUrl", "chapaReference", "updatedAt"],
-    );
-
-    return jsonResponse(
-      successEnvelope({
-        txRef,
-        checkoutUrl: checkout.checkoutUrl,
-        amount: MEMBERSHIP_FEE_ETB,
-        currency: CURRENCY,
-      }),
-    );
-  } catch (error) {
-    return errorResponse(error);
-  }
+    },
+    410,
+  );
 }
 
 /**
@@ -157,7 +84,7 @@ export async function verifyAndApplyMembershipPayment(
   if (!ledger) throw new NotFoundError("Membership payment not found.");
 
   const userId = requireDocumentId(ledger.userId, "userId");
-  const amountEtb = nonNegativeInt(ledger.amount) || MEMBERSHIP_FEE_ETB;
+  const amountEtb = nonNegativeInt(ledger.amount) || LEGACY_MEMBERSHIP_FEE_ETB;
   const base = { txRef, userId, amount: amountEtb, currency: CURRENCY };
 
   if (ledger.status === "PAID") {
@@ -173,7 +100,7 @@ export async function verifyAndApplyMembershipPayment(
       ? ledger.chapaReference
       : txRef;
   const verification = await verifyPayment(env, chapaRef);
-  const amountCents = nonNegativeInt(ledger.amountCents) || MEMBERSHIP_FEE_CENTS;
+  const amountCents = nonNegativeInt(ledger.amountCents) || LEGACY_MEMBERSHIP_FEE_CENTS;
   const mismatchReason = getPaymentMismatchReason(verification, {
     amountCents,
     currency: CURRENCY,

@@ -145,7 +145,7 @@ class FirebaseAuthRepository @Inject constructor(
                 "isOwner" to false,
                 "verificationLevel" to "BASIC",
                 "joinedAt" to System.currentTimeMillis(),
-                "membershipStatus" to "PENDING",
+                "membershipStatus" to "NOT_REQUIRED",
                 "membershipExpiresAt" to 0L
             )
 
