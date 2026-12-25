@@ -84,15 +84,19 @@ class ListingManagementViewModel @Inject constructor(
     }
 
     fun resubmitAfterChanges(propertyId: String, onDone: () -> Unit = {}) {
+        if (_isBusy.value) return
         viewModelScope.launch {
             _isBusy.value = true
-            listingPaymentRepository.resubmitListing(propertyId)
-                .onSuccess {
-                    _message.value = "Listing resubmitted for admin review."
-                    onDone()
-                }
-                .onFailure { _message.value = it.message ?: "Could not resubmit listing." }
-            _isBusy.value = false
+            try {
+                listingPaymentRepository.resubmitListing(propertyId)
+                    .onSuccess {
+                        _message.value = "Listing resubmitted for admin review."
+                        onDone()
+                    }
+                    .onFailure { _message.value = it.message ?: "Could not resubmit listing." }
+            } finally {
+                _isBusy.value = false
+            }
         }
     }
 

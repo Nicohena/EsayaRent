@@ -21,11 +21,13 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.renteasy.app.domain.model.needsMembershipPayment
 import com.renteasy.app.ui.screens.bookings.MyBookingsScreen
 import com.renteasy.app.ui.screens.checkout.CheckoutScreen
 import com.renteasy.app.ui.screens.detail.PropertyDetailScreen
 import com.renteasy.app.ui.screens.home.HomeScreen
 import com.renteasy.app.ui.screens.owner.OwnerDashboardScreen
+import com.renteasy.app.ui.screens.owner.OwnerBookingsScreen
 import com.renteasy.app.ui.screens.owner.AddPropertyScreen
 import com.renteasy.app.ui.screens.owner.MyListingsScreen
 import com.renteasy.app.ui.screens.verification.IdentityVerificationScreen
@@ -39,6 +41,7 @@ import com.renteasy.app.ui.screens.profile.PaymentMethodsScreen
 import com.renteasy.app.ui.screens.PlaceholderScreen
 import com.renteasy.app.ui.screens.saved.SavedHomesScreen
 import com.renteasy.app.ui.screens.alerts.PriceAlertsScreen
+import com.renteasy.app.ui.screens.membership.MembershipScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -137,11 +140,33 @@ fun RentEasyNavGraph(
 
         // --- Renter Flow ---
         composable(Screen.Home.route) {
+            val currentUser by authViewModel.currentUser.collectAsState()
+            var membershipPrompted by remember { mutableStateOf(false) }
+            LaunchedEffect(currentUser?.id, currentUser?.membershipStatus) {
+                val user = currentUser
+                if (!membershipPrompted && user != null && user.needsMembershipPayment()) {
+                    membershipPrompted = true
+                    navController.navigate(Screen.Membership.route)
+                }
+            }
             HomeScreen(
                 onPropertyClick = { id ->
                     navController.navigate(Screen.PropertyDetail.createRoute(id))
                 },
-                onMapClick = { navController.navigate(Screen.Map.route) }
+                onMapClick = { navController.navigate(Screen.Map.route) },
+                onMembershipClick = { navController.navigate(Screen.Membership.route) }
+            )
+        }
+
+        composable(Screen.Membership.route) {
+            MembershipScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onContinueToHome = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
         
@@ -165,9 +190,6 @@ fun RentEasyNavGraph(
                 },
                 onNavigateToMyListings = {
                     navController.navigate(Screen.MyListings.route)
-                },
-                onMessageRenter = { renterId, renterName, title, price, image ->
-                    navController.navigate(Screen.Chat.createRoute(renterId, renterName, title, price, image))
                 }
             )
         }
@@ -213,22 +235,7 @@ fun RentEasyNavGraph(
         composable(Screen.Bookings.route) {
             val user by authViewModel.currentUser.collectAsState()
             if (user?.isOwner == true) {
-                OwnerDashboardScreen(
-                    onAddListing = { navController.navigate(Screen.AddProperty.route) },
-                    onNavigateToVerification = {
-                        if (user != null && user!!.verificationLevel != com.renteasy.app.domain.model.UserVerificationLevel.BASIC) {
-                            navController.navigate(Screen.VerificationStatus.route)
-                        } else {
-                            navController.navigate(Screen.IdentityVerification.route)
-                        }
-                    },
-                    onNavigateToMyListings = {
-                        navController.navigate(Screen.MyListings.route)
-                    },
-                    onMessageRenter = { renterId, renterName, title, price, image ->
-                        navController.navigate(Screen.Chat.createRoute(renterId, renterName, title, price, image))
-                    }
-                )
+                OwnerBookingsScreen()
             } else {
                 MyBookingsScreen(
                     onSignInRequired = {
@@ -285,6 +292,9 @@ fun RentEasyNavGraph(
                 onNavigateToMessages = {
                     navController.navigate(Screen.Messages.route)
                 },
+                onNavigateToMembership = {
+                    navController.navigate(Screen.Membership.route)
+                },
                 onNavigateToPaymentMethods = {
                     navController.navigate(Screen.PaymentMethods.route)
                 }
@@ -334,6 +344,9 @@ fun RentEasyNavGraph(
                         navController.navigate(Screen.IdentityVerification.route)
                     }
                 },
+                onNavigateToMembership = {
+                    navController.navigate(Screen.Membership.route)
+                },
                 onSignInRequired = {
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
@@ -382,6 +395,9 @@ fun RentEasyNavGraph(
                 onBack = { navController.popBackStack() },
                 onNavigateToChat = { targetId, targetName, title, price, image ->
                     navController.navigate(Screen.Chat.createRoute(targetId, targetName, title, price, image))
+                },
+                onNavigateToMembership = {
+                    navController.navigate(Screen.Membership.route)
                 }
             )
         }

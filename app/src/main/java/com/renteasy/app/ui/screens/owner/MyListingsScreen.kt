@@ -1,8 +1,12 @@
 package com.renteasy.app.ui.screens.owner
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,12 +24,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.renteasy.app.domain.model.Booking
 import com.renteasy.app.domain.model.BookingStatus
 import com.renteasy.app.domain.model.Property
+import com.renteasy.app.domain.model.PropertyCategory
 import com.renteasy.app.ui.screens.home.PropertyRatingBadge
 import com.renteasy.app.ui.screens.owner.payment.ListingPaymentPhase
 import com.renteasy.app.ui.screens.owner.payment.ListingPaymentStatusCard
@@ -34,6 +40,7 @@ import com.renteasy.app.ui.screens.owner.payment.PayListingFeeButton
 import com.renteasy.app.ui.screens.owner.payment.rememberListingCheckoutOpener
 import com.renteasy.app.domain.model.PropertyStatus
 import com.renteasy.app.ui.theme.*
+import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -331,12 +338,30 @@ fun EditListingDialog(
     onDismiss: () -> Unit,
     onSave: (Property) -> Unit
 ) {
+    val context = LocalContext.current
     var title by remember { mutableStateOf(property.title) }
     var location by remember { mutableStateOf(property.location) }
+    var district by remember { mutableStateOf(property.district) }
     var price by remember { mutableStateOf(property.pricePerMonth.toString()) }
     var description by remember { mutableStateOf(property.description) }
     var bedrooms by remember { mutableStateOf(property.bedrooms.toString()) }
     var bathrooms by remember { mutableStateOf(property.bathrooms.toString()) }
+    var areaM2 by remember { mutableStateOf(property.areaM2.toString()) }
+    var category by remember { mutableStateOf(property.category) }
+    var images by remember(property.id) { mutableStateOf(property.images) }
+    var latitude by remember(property.id) { mutableStateOf(property.latitude) }
+    var longitude by remember(property.id) { mutableStateOf(property.longitude) }
+    var locationPrecision by remember(property.id) { mutableStateOf(property.locationPrecision) }
+    var locationError by remember { mutableStateOf<String?>(null) }
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { selectedUris ->
+        val remaining = (AddPropertyViewModel.MAX_IMAGES - images.size).coerceAtLeast(0)
+        val added = selectedUris.take(remaining).mapIndexedNotNull { index, uri ->
+            cachePropertyEditImage(context, uri, index)
+        }
+        images = (images + added).distinct()
+    }
     val canSave = title.isNotBlank() && location.isNotBlank() && price.isNotBlank()
 
     AlertDialog(
@@ -371,6 +396,46 @@ fun EditListingDialog(
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
                 )
+                OutlinedTextField(
+                    value = district,
+                    onValueChange = { district = it },
+                    label = { Text("District / Sub-city") },
+                    leadingIcon = { Icon(Icons.Rounded.LocationCity, null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true
+                )
+                Text("Map location", style = MaterialTheme.typography.labelLarge)
+                PropertyLocationPicker(
+                    latitude = latitude,
+                    longitude = longitude,
+                    district = district,
+                    locationText = location,
+                    precision = locationPrecision,
+                    errorMessage = locationError,
+                    onLocationSelected = { lat, lng, precision ->
+                        latitude = lat
+                        longitude = lng
+                        locationPrecision = precision
+                        locationError = null
+                    },
+                    onPlaceResolved = { resolvedLocation, resolvedDistrict ->
+                        if (!resolvedLocation.isNullOrBlank()) location = resolvedLocation
+                        if (!resolvedDistrict.isNullOrBlank()) district = resolvedDistrict
+                    },
+                    onError = { locationError = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text("Property type", style = MaterialTheme.typography.labelLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(PropertyCategory.values().toList()) { option ->
+                        FilterChip(
+                            selected = category == option,
+                            onClick = { category = option },
+                            label = { Text(option.label) }
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = price,
                     onValueChange = { price = it.filter { c -> c.isDigit() } },
@@ -408,6 +473,55 @@ fun EditListingDialog(
                     modifier = Modifier.fillMaxWidth().height(120.dp),
                     shape = RoundedCornerShape(12.dp)
                 )
+                OutlinedTextField(
+                    value = areaM2,
+                    onValueChange = { areaM2 = it.filter { char -> char.isDigit() } },
+                    label = { Text("Area (m²)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true
+                )
+
+                Text("Property photos (${images.size}/${AddPropertyViewModel.MAX_IMAGES})", style = MaterialTheme.typography.labelLarge)
+                if (images.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(images) { image ->
+                            Box(Modifier.size(88.dp)) {
+                                AsyncImage(
+                                    model = image,
+                                    contentDescription = "Property photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                                )
+                                IconButton(
+                                    onClick = { images = images - image },
+                                    modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Remove photo",
+                                        tint = Color.White,
+                                        modifier = Modifier
+                                            .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                            .padding(3.dp)
+                                            .size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (images.size < AddPropertyViewModel.MAX_IMAGES) {
+                    OutlinedButton(
+                        onClick = { imagePicker.launch("image/*") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.AddAPhoto, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add photos")
+                    }
+                }
                 if (!canSave) {
                     Text(
                         "Title, location and price are required to save.",
@@ -423,10 +537,17 @@ fun EditListingDialog(
                     val updated = property.copy(
                         title = title.trim(),
                         location = location.trim(),
+                        district = district.trim(),
                         pricePerMonth = price.toIntOrNull() ?: property.pricePerMonth,
                         description = description.trim(),
                         bedrooms = bedrooms.toIntOrNull() ?: property.bedrooms,
-                        bathrooms = bathrooms.toIntOrNull() ?: property.bathrooms
+                        bathrooms = bathrooms.toIntOrNull() ?: property.bathrooms,
+                        areaM2 = areaM2.toIntOrNull() ?: 0,
+                        category = category,
+                        images = images,
+                        latitude = latitude,
+                        longitude = longitude,
+                        locationPrecision = locationPrecision
                     )
                     onSave(updated)
                 },
@@ -442,6 +563,25 @@ fun EditListingDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+private fun cachePropertyEditImage(
+    context: android.content.Context,
+    uri: Uri,
+    index: Int
+): String? {
+    return try {
+        val file = java.io.File(
+            context.cacheDir,
+            "property_edit_${System.currentTimeMillis()}_$index.jpg"
+        )
+        val input = context.contentResolver.openInputStream(uri) ?: return null
+        input.use { source -> file.outputStream().use { output -> source.copyTo(output) } }
+        Uri.fromFile(file).toString()
+    } catch (error: Exception) {
+        android.util.Log.e("MyListingsScreen", "Could not cache selected property photo", error)
+        null
+    }
 }
 
 // ─── Listing Card ─────────────────────────────────────────────────────────────
