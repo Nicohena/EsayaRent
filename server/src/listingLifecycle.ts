@@ -138,20 +138,6 @@ export async function handleResubmitListing(
     const firestore = createFirestoreClient(env);
     const property = await requireOwnedProperty(firestore, propertyId, auth.uid);
 
-    // Older listings may be fee-exempt (`FREE`) or may have a paid fee total
-    // without the newer payment-status field. The fee total is Worker-owned,
-    // so it is safe to use as a compatibility signal here.
-    const paymentStatus =
-      typeof property.listingPaymentStatus === "string"
-        ? property.listingPaymentStatus.trim().toUpperCase()
-        : "";
-    const feeIsSettledOrExempt =
-      paymentStatus === "PAID" ||
-      paymentStatus === "FREE" ||
-      nonNegativeInt(property.listingFeePaidTotal) > 0;
-    if (!feeIsSettledOrExempt) {
-      throw new ValidationError("Pay the one-time listing fee before submitting for review.");
-    }
     const currentStatus =
       typeof property.status === "string" ? property.status.trim().toUpperCase() : "";
     // The client can retry after a timeout or while its Firestore listener is
