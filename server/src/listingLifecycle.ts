@@ -138,7 +138,13 @@ export async function handleResubmitListing(
     const firestore = createFirestoreClient(env);
     const property = await requireOwnedProperty(firestore, propertyId, auth.uid);
 
-    if (property.listingPaymentStatus !== "PAID") {
+    // `listingPaymentStatus` was not present on some older listings even when
+    // the Worker recorded a successful fee. `listingFeePaidTotal` is also a
+    // Worker-owned field (Firestore rules reject owner edits), so it is a safe
+    // compatibility signal for those paid listings.
+    const hasPaidListingFee =
+      property.listingPaymentStatus === "PAID" || nonNegativeInt(property.listingFeePaidTotal) > 0;
+    if (!hasPaidListingFee) {
       throw new ValidationError("Pay the one-time listing fee before submitting for review.");
     }
     if (property.status !== "CHANGES_REQUESTED") {

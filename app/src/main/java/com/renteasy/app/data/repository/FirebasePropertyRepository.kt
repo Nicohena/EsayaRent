@@ -233,6 +233,15 @@ class FirebasePropertyRepository @Inject constructor(
 
     override suspend fun updateProperty(property: Property): Result<Unit> {
         return try {
+            val finalImages = property.images.map { image ->
+                if (MediaUrls.isLocalUri(image)) {
+                    mediaUploader.uploadPropertyPhoto(property.id, image)
+                } else {
+                    // Keep existing remote and legacy image values intact. Only app-owned
+                    // content/file URIs represent a newly selected image to upload.
+                    image
+                }
+            }
             val updates = mutableMapOf<String, Any?>(
                 "title" to property.title,
                 "location" to property.location,
@@ -241,11 +250,18 @@ class FirebasePropertyRepository @Inject constructor(
                 "bedrooms" to property.bedrooms,
                 "bathrooms" to property.bathrooms,
                 "areaM2" to property.areaM2,
+                "rooms" to property.rooms,
+                "floorNumber" to property.floorNumber,
+                "hasParkingSpace" to property.hasParkingSpace,
                 "category" to property.category.name,
-                "pricePerMonth" to property.pricePerMonth
+                "pricePerMonth" to property.pricePerMonth,
+                "images" to finalImages,
+                "latitude" to property.latitude,
+                "longitude" to property.longitude,
+                "locationPrecision" to property.locationPrecision
             )
             firestore.collection("properties").document(property.id).update(updates).await()
-            cacheProperty(property.id, property)
+            cacheProperty(property.id, property.copy(images = finalImages))
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
